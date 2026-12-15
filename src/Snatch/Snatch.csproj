@@ -1,0 +1,18 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <ApplicationIcon>Assets\Snatch.ico</ApplicationIcon>
+    <ApplicationManifest>app.manifest</ApplicationManifest>
+    <!-- The entry point is WPF. Only NotifyIcon uses Windows Forms. -->
+    <NoWarn>$(NoWarn);WFO0003</NoWarn>
+    <Description>Save media from the active browser tab</Description>
+    <RepositoryUrl>https://github.com/Kufo17/Snatch</RepositoryUrl>
+    <IncludeSourceRevisionInInformationalVersion>false</IncludeSourceRevisionInInformationalVersion>
+  </PropertyGroup>
+  <ItemGroup>
+    <InternalsVisibleTo Include="Snatch.Tests" />
+    <AssemblyMetadata Include="RepositoryUrl" Value="$(RepositoryUrl)" Condition="'$(RepositoryUrl)' != ''" />
+    <Resource Include="Assets\Snatch.ico;Assets\Snatch.png" />
+    <EmbeddedResource Include="Assets\Complete.wav;Localization\*.json" WithCulture="false" />
+  </ItemGroup>
+</Project>

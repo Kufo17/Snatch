@@ -1,0 +1,4 @@
+<Solution>
+  <Project Path="src/Snatch/Snatch.csproj" />
+  <Project Path="tests/Snatch.Tests/Snatch.Tests.csproj" />
+</Solution>

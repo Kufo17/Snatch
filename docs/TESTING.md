@@ -1,0 +1,69 @@
+# Testing Snatch
+
+## Offline suite
+
+From the repository root on Windows x64 with the .NET 10 SDK, run the test executable.
+
+```powershell
+dotnet run --project tests/Snatch.Tests -c Release
+```
+
+The runner prints a result for each suite and exits with a nonzero code on failure. The tests use temporary files and controlled HTTP responses. They need no browser profile, GitHub credentials or media tools.
+
+| Suite | What it checks |
+| --- | --- |
+| Browser | Adapter selection, URL normalization, partial edits and clipboard restoration conditions |
+| Dependencies | Engine versions, package integrity, archive paths and recovery after a failed update |
+| Downloads | Provider arguments, progress parsing, post limits, safe filenames, three concurrent jobs, a FIFO queue, two transient retries and cancellation |
+| Formats | Stream selection, H.264 and AAC reuse, MP3 encoding options, JPEG output, transparency detection and rejection of malformed probe data |
+| Application updates | Semantic version ordering, stable releases, cooldown, rate limits, malformed responses, redirects, checksums and tamper detection |
+| Settings | Migration from versions 1 and 2, default and custom shortcuts, folder preservation, persistence and recovery |
+| Placement | Monitor work areas, mixed DPI, negative coordinates and taskbar edges |
+| Resources | English and Ukrainian translation keys, media and error labels and embedded sound |
+
+## Media checks
+
+The [fixture server](../tests/FixtureServer/README.md) generates local test media. In a Windows pipeline run, eight downloads with up to three jobs in parallel produced nine files. FFprobe and file hashes confirmed the following results.
+
+| Source | Observed output |
+| --- | --- |
+| H.264 and AAC MP4 | Identical SHA-256 to the original file |
+| VP9 and Opus WebM | H.264 and AAC MP4 at 640 × 360, 24 fps, with square pixels |
+| Audio from MP4, M4A and WebM | Three MP3 files, each with one audio stream at 320,000 bit/s |
+| Opaque RGBA PNG | 640 × 360 JPEG with 4:4:4 chroma sampling |
+| Semi-transparent PNG | Original PNG preserved byte for byte |
+| Carousel | Numbered JPEG followed by the transparent PNG |
+
+These checks exercised the download providers and conversion pipeline. Browser behavior, desktop rendering, audio output and live release discovery require separate checks.
+
+## Desktop workflow
+
+1. Start the [local fixture](../tests/FixtureServer/README.md) in a separate terminal. Leave the server running.
+2. Launch one copy of Snatch. Allow tool setup to finish, use **Ctrl + Alt + Shift + D**, and choose a dedicated folder under **Settings → Downloads**. The script checks the destination without changing it.
+3. In PowerShell 7 x64, set `$destination` to that folder and run each test separately. Keep the keyboard and mouse idle. Close any first-run browser dialog before retrying an interrupted check.
+
+```powershell
+$destination = Join-Path $env:TEMP 'SnatchQA'
+$post = 'http://127.0.0.1:47329/post'
+.\tests\Workflow.ps1 -Browser Chrome -Media Video -ExpectedFolder $destination
+.\tests\Workflow.ps1 -Browser Edge -Media Audio -Url $post -ExpectedFolder $destination -InvokeButton
+.\tests\Workflow.ps1 -Browser Edge -Media Image -Url $post -ExpectedFolder $destination
+.\tests\Workflow.ps1 -Browser Chrome -Media Carousel -Url $post -ExpectedFolder $destination -InvokeButton
+```
+
+The script uses an isolated Chrome or Edge profile and a loopback URL. It checks the foreground process before sending input, verifies the four menu buttons and uses a number key or the `-InvokeButton` UI Automation action. It checks that progress stays out of the foreground, watches for completion and looks for new nonempty output. Screenshots of Snatch windows go to `.tools\workflow`. Inspect the saved files against the fixture results above.
+
+To check the chime, enable sound in General, run the first two lines below, then complete a short download within 30 seconds. Read the peak using the last line. A positive result indicates audio in Snatch’s Windows output session. Repeat with sound disabled and expect zero. Listening separately helps assess volume and character.
+
+```powershell
+. .\tests\AudioMeter.ps1
+$meter = [SnatchMeter]::Listen((Get-Process Snatch).Id, 30000)
+$meter.GetAwaiter().GetResult()
+```
+
+## Release checks
+
+- In a disposable Windows account, install the x64 package, verify the Start menu entry and startup choice, then sign out and back in. Launch twice and check that only one tray icon remains. Exit and uninstall. Confirm that the startup entry is gone and downloaded media remains.
+- Open **Settings → About Snatch → Check for updates**. Compare the installed version with the latest published stable tag. An older build should show release notes and a download button. Confirm that **Run installer** appears only after verification and requires an explicit click. **Update tools** handles media dependencies separately.
+- Inspect menu, progress, error and settings windows over light and dark backgrounds. Try disabled transparency, reduced motion, high contrast and different monitor scales. Cancel a slow transfer and confirm that no partial output is published.
+- Review [browser coverage](BROWSERS.md) before claiming compatibility. A generic fixture cannot establish support for a particular social platform. The repository’s `.github/workflows/windows.yml` defines packaging and installation checks for a disposable runner. Check the run for the exact release commit before reporting hosted CI results.

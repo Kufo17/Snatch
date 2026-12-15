@@ -1,0 +1,37 @@
+# How Snatch works
+
+## Application lifetime
+
+Snatch is a Windows x64 tray application built with WPF and [.NET 10 LTS](https://dotnet.microsoft.com/en-us/platform/support/policy/dotnet-core). A per-session mutex selects one instance. A second interactive launch signals that instance to open Settings. Closing Settings leaves the tray icon and shortcut active.
+
+`App.xaml.cs` owns the WPF dispatcher, notification icon, hotkey, browser capture and download queue. Workers report changes through the dispatcher. On exit, Snatch cancels outstanding operations, waits for workers and disposes the tray icon, hotkey and sound player.
+
+## From shortcut to file
+
+1. `SystemIntegration/Shortcut.cs` registers **Ctrl + Alt + Shift + D** by default with [RegisterHotKey](https://learn.microsoft.com/en-us/windows/win32/api/winuser/nf-winuser-registerhotkey) and `MOD_NOREPEAT`. A replacement must register before the previous shortcut is released.
+2. Snatch captures the foreground window, process, cursor position and monitor work area. Browser adapters inspect native address controls on bounded workers. A controlled shortcut fallback applies only to recognized browsers. See [browser capture](docs/BROWSERS.md).
+3. The menu appears without a network request. Selecting one of the four actions creates an in-memory job with the destination and naming template in effect at selection time.
+4. `DownloadQueue` runs three jobs at most and starts waiting jobs in arrival order. Network failures get up to two retries after 1 and 2 seconds. Rate limits use 10 and 20 seconds. Permanent failures stop immediately. Cancellation interrupts transfers, child processes and retry waits.
+5. `DownloadPipeline` obtains verified tools and creates a hidden, unique staging folder inside the destination. Video and audio use yt-dlp with Deno and bundled EJS. Snatch requests the best available streams for one item. Gallery downloads use gallery-dl to inspect the post and preserve attachment order. Image selects the first still. Carousel accepts up to 100 items. The generic image fallback accepts a direct image or one explicit same-origin ImageGallery.
+6. `MediaProbe` inspects local output with FFprobe. `MediaNormalizer` applies the same format policy to individual downloads and carousel items. It preserves compatible files and checks converted output before publishing.
+7. `FileNaming` expands the template, sanitizes Windows names and moves files without replacing existing ones. Snatch verifies every item before the first move and checks that all published files exist. Each move is atomic on the destination volume. A later failure can leave earlier items in place.
+
+| Output | Conversion policy |
+| --- | --- |
+| MP4 | Copy compatible H.264 and AAC streams independently. Encode incompatible tracks with FFmpeg. Preserve dimensions, including odd sizes through 4:4:4 encoding. Silent video stays silent. |
+| MP3 | Keep a matching 320 kbps MP3 or encode the selected audio at 320 kbps. Multichannel audio is downmixed to stereo if necessary. Conversion cannot restore lost quality. |
+| JPEG and PNG | Preserve matching images. Test alpha samples when needed. Transparent pixels select PNG. Opaque images use high-quality JPEG. Image conversion uses the first frame. |
+
+## Windows UI
+
+`Desktop` places popups in physical pixels inside the monitor work area using per-monitor DPI. One non-activating progress window stays at the original location. Users can cycle jobs, cancel a transfer or hide the window. Separate streams and processing stages can restart the percentage. Unknown totals use an indeterminate ring. A verified save triggers the optional embedded chime.
+
+`GlassWindow` requests [Desktop Acrylic](https://learn.microsoft.com/en-us/windows/win32/api/dwmapi/ne-dwmapi-dwm_systembackdrop_type) from Windows when available and uses an opaque fallback otherwise. `GlassSurface` draws tinted layers and highlights from local pointer events. `GlassMotion` runs short control transitions when system animation preferences permit them. High contrast uses system colors. English and Ukrainian strings come from embedded JSON resources.
+
+## Preferences and updates
+
+`PreferenceStore` writes schema 3 through a sibling temporary file. It preserves the valid download folder, naming template and custom shortcut from earlier settings. Older versions had no customization flag, so a shortcut equal to the old default receives the new default. Migration discards destination rules, concurrency and retry overrides. Future schemas block saving. The Windows Run key controls startup.
+
+`Updates/AppUpdater.cs` checks [stable GitHub releases](https://github.com/Kufo17/Snatch/releases) at startup with a 24-hour cooldown. Manual checks respect GitHub rate limits. The updater compares semantic versions, displays plain-text notes and requires separate user actions to download and run a verified installer. See [security and privacy](SECURITY.md).
+
+`Dependencies/DependencyManager.cs` handles media tools independently. It stages and probes new versions, switches the active manifest atomically and retains the previous manifest. Cleanup runs on first use in a later session so active jobs retain their original paths. [Third-party notices](THIRD_PARTY_NOTICES.md) list the sources.

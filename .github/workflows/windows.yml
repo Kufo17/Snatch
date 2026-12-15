@@ -1,0 +1,51 @@
+name: Windows x64
+on:
+  push:
+    branches: ['**']
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  package:
+    runs-on: windows-2025
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
+        with:
+          dotnet-version: '10.0.405'
+      - name: Run offline tests and build both distributions
+        shell: pwsh
+        run: ./build/Release.ps1
+      - name: Check portable flag, silent install, autostart and uninstall on the disposable runner
+        shell: pwsh
+        run: |
+          $zip = [IO.Compression.ZipFile]::OpenRead("$pwd\artifacts\Snatch-Portable-x64.zip")
+          try {
+            if (!$zip.GetEntry('portable.flag') -or !$zip.GetEntry('Snatch.exe')) { throw 'Invalid portable archive.' }
+          } finally { $zip.Dispose() }
+          $folder = Join-Path $env:LOCALAPPDATA 'Programs\Snatch'
+          $shortcut = Join-Path ([Environment]::GetFolderPath('Programs')) 'Snatch.lnk'
+          $run = 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Run'
+          $installed = Start-Process .\artifacts\Snatch-Setup-x64.exe -ArgumentList /S -Wait -PassThru -WindowStyle Hidden
+          if ($installed.ExitCode -or !(Test-Path "$folder\Snatch.exe") -or (Test-Path "$folder\portable.flag")) { throw 'Install failed.' }
+          if (!(Test-Path $shortcut)) { throw 'Missing Start menu shortcut.' }
+          if ((Get-ItemPropertyValue -Path $run -Name Snatch) -ne ('"' + $folder + '\Snatch.exe" --background')) { throw 'Autostart failed.' }
+          $uninstalled = Start-Process "$folder\Uninstall.exe" -ArgumentList /S -Wait -PassThru -WindowStyle Hidden
+          if ($uninstalled.ExitCode -or (Test-Path "$folder\Snatch.exe") -or (Test-Path $shortcut)) { throw 'Uninstall failed.' }
+          if (Get-ItemPropertyValue -Path $run -Name Snatch -ErrorAction SilentlyContinue) { throw 'Autostart still registered.' }
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: Snatch-x64
+          if-no-files-found: error
+          compression-level: 0
+          path: |
+            artifacts/Snatch-Setup-x64.exe
+            artifacts/Snatch-Portable-x64.zip
+            artifacts/SHA256SUMS.txt
+            artifacts/RELEASE_NOTES.md
