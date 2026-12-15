@@ -21,11 +21,24 @@ if (Test-Path -LiteralPath $dotnet) {
 function Get-SnatchCompiler {
     $archive = Join-Path $tools 'nsis.zip'
     $compiler = Join-Path $tools 'nsis-3.13\Bin\makensis.exe'
+    $expected = 'BA63DFFC4410EE89193E1CB5A41989991BD77C61068DA17E3156D136B7B0B3D8'
     if (-not (Test-Path -LiteralPath $archive)) {
-        $url = 'https://downloads.sourceforge.net/project/nsis/NSIS%203/3.13/nsis-3.13.zip'
-        Invoke-WebRequest -Uri $url -OutFile $archive -MaximumRetryCount 2
+        # Some mirrors send an HTML landing page with HTTP 200. Cache only the pinned ZIP.
+        $candidate = Join-Path $work 'nsis.zip'
+        foreach ($source in 'downloads', 'pilotfiber.dl', 'netix.dl', 'deac-ams.dl', 'master.dl') {
+            $url = "https://$source.sourceforge.net/project/nsis/NSIS%203/3.13/nsis-3.13.zip"
+            try {
+                & curl.exe --fail --silent --show-error --location --proto '=https' --max-time 45 --output $candidate $url
+                if ($LASTEXITCODE -eq 0 -and (Get-FileHash -LiteralPath $candidate).Hash -eq $expected) {
+                    Move-Item -LiteralPath $candidate -Destination $archive
+                    break
+                }
+            } catch { Write-Warning $_.Exception.Message }
+            Write-Warning "Could not verify NSIS from $source.sourceforge.net. Trying another mirror."
+        }
+        if (-not (Test-Path -LiteralPath $archive)) { throw 'No verified NSIS 3.13 archive was available.' }
     }
-    if ((Get-FileHash -LiteralPath $archive).Hash -ne 'BA63DFFC4410EE89193E1CB5A41989991BD77C61068DA17E3156D136B7B0B3D8') {
+    if ((Get-FileHash -LiteralPath $archive).Hash -ne $expected) {
         throw "Unexpected NSIS archive checksum. Inspect $archive before retrying."
     }
     Expand-Archive -LiteralPath $archive -DestinationPath $tools -Force
