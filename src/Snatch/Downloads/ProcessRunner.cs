@@ -15,7 +15,7 @@ internal static partial class ProcessRunner
 {
     internal static async Task RunAsync(string executable, IEnumerable<string> arguments, string cwd,
         Action<string> stdout, TimeSpan timeout, CancellationToken token, DownloadError fallback = DownloadError.Extractor,
-        Func<Stream, CancellationToken, Task>? binaryOutput = null)
+        Func<Stream, CancellationToken, Task>? binaryOutput = null, Action<string>? standardError = null)
     {
         token.ThrowIfCancellationRequested();
         if (!Path.IsPathFullyQualified(executable) || !File.Exists(executable))
@@ -88,6 +88,7 @@ internal static partial class ProcessRunner
             await Task.WhenAll(ConsumeOutput(),
                 Consume(process.StandardError, line =>
                 {
+                    standardError?.Invoke(line);
                     var reason = Classify(line, error);
                     if (fallback != DownloadError.Processing || reason is DownloadError.DiskFull or DownloadError.Permission)
                         error = reason;

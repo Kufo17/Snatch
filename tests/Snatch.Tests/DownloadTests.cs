@@ -66,6 +66,13 @@ public static class DownloadTests
             && video.Contains("--no-remote-components") && video.Contains("deno:" + tools.Deno),
             "Only use verified binaries and their bundled runtime modules.");
         Check(video.Contains("bv*+ba/b/bv") && !video.Contains("--recode-video"), "Prefer original streams.");
+        Check(video[Array.IndexOf(video, "--format-sort") + 1] ==
+            "res,fps,hdr:12,height,width,lang,quality,+vcodec:avc,channels,abr,+acodec:m4a",
+            "Preserve resolution, frame rate, HDR and quality before preferring AVC and AAC.");
+        Check(!audio.Contains("--format-sort"), "Audio extraction must retain native audio quality ranking.");
+        Check(video.Contains("before_dl:STAGE DOWNLOAD") &&
+            video.Contains("postprocess:POST %(progress.postprocessor)s %(progress.status)s"),
+            "Report actual download and merge boundaries.");
         Check(!audio.Contains("--extract-audio") && audio.Contains("ba/b") && !audio.Contains("--audio-quality"),
             "Select the best available audio without transcoding twice.");
         Check(gallery.Contains("--config-ignore") && gallery.Contains("--range") && gallery.Contains("--dump-json"),
@@ -86,7 +93,10 @@ public static class DownloadTests
             is { Percent: null, TotalBytes: null }, "Unknown sizes are indeterminate.");
         Check(YtDlpProvider.ParseProgress("DATA 200 100 NA 1", job)?.Percent == 100, "Clamp estimates.");
         Check(YtDlpProvider.ParseProgress("DATA NaN 100 NA 1", job) == null, "Reject malformed data.");
-        Check(YtDlpProvider.ParseProgress("PROCESS", job)?.Stage == JobStage.Processing, "Post-processing stage.");
+        Check(YtDlpProvider.ParseProgress("STAGE DOWNLOAD", job)?.Stage == JobStage.Downloading, "Download boundary.");
+        Check(YtDlpProvider.ParseProgress("POST Merger started", job)?.Stage == JobStage.Merging, "Real merge.");
+        Check(YtDlpProvider.ParseProgress("POST MoveFiles started", job) == null &&
+            YtDlpProvider.ParseProgress("POST Merger finished", job) == null, "Ignore unrelated postprocessor events.");
         Check(job.Progress(1, 2, 0, 2, 2).Percent == 75, "Aggregate carousel progress.");
         Check(YtDlpProvider.ReadResult("""["C:\\test\\media.mp4","Відео 🌊",null,"123"]""")
             .Info == new MediaInfo("Відео 🌊", "", "123"), "Unicode metadata.");

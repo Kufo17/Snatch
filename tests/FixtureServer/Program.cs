@@ -21,6 +21,22 @@ const string Page = """
     <img src="/one.png"><img src="/two.png"><video src="/demo.mp4" controls></video></html>
     """;
 
+static byte[] Dash(bool offerAvc)
+{
+    const string avc = """
+        <AdaptationSet mimeType="video/mp4"><Representation id="h264" codecs="avc1.64001e" width="640"
+        height="360" frameRate="24" bandwidth="750000"><BaseURL>video.mp4</BaseURL></Representation></AdaptationSet>
+        """;
+    return Encoding.UTF8.GetBytes($"""
+        <MPD xmlns="urn:mpeg:dash:schema:mpd:2011" type="static" mediaPresentationDuration="PT8S" minBufferTime="PT1S">
+        <Period duration="PT8S">{(offerAvc ? avc : "")}
+        <AdaptationSet mimeType="video/webm"><Representation id="vp9" codecs="vp9" width="640"
+        height="360" frameRate="24" bandwidth="750000"><BaseURL>video.webm</BaseURL></Representation></AdaptationSet>
+        <AdaptationSet mimeType="audio/mp4"><Representation id="aac" codecs="mp4a.40.2" bandwidth="96000"
+        audioSamplingRate="44100"><BaseURL>demo.m4a</BaseURL></Representation></AdaptationSet>
+        </Period></MPD>
+        """);
+}
 string root = args.Length > 0 ? args[0] : Path.Combine("obj", "media");
 var video = File.ReadAllBytes(Path.Combine(root, "demo.mp4"));
 Dictionary<string, (string Type, byte[] Content)> media = new()
@@ -29,6 +45,10 @@ Dictionary<string, (string Type, byte[] Content)> media = new()
     ["/one.png"] = ("image/png", File.ReadAllBytes(Path.Combine(root, "one.png"))),
     ["/two.png"] = ("image/png", File.ReadAllBytes(Path.Combine(root, "two.png"))),
     ["/demo.mp4"] = ("video/mp4", video),
+    ["/equal.mpd"] = ("application/dash+xml", Dash(true)),
+    ["/vp9.mpd"] = ("application/dash+xml", Dash(false)),
+    ["/video.mp4"] = ("video/mp4", File.ReadAllBytes(Path.Combine(root, "video.mp4"))),
+    ["/video.webm"] = ("video/webm", File.ReadAllBytes(Path.Combine(root, "video.webm"))),
     ["/demo.webm"] = ("video/webm", File.ReadAllBytes(Path.Combine(root, "demo.webm"))),
     ["/slow.mp4"] = ("video/mp4", video),
     ["/demo.m4a"] = ("audio/mp4", File.ReadAllBytes(Path.Combine(root, "demo.m4a")))

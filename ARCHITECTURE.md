@@ -13,7 +13,7 @@ Snatch is a Windows x64 tray application built with WPF and [.NET 10 LTS](https:
 3. The menu appears without a network request. Selecting one of the four actions creates an in-memory job with the destination and naming template in effect at selection time.
 4. `DownloadQueue` runs three jobs at most and starts waiting jobs in arrival order. Network failures get up to two retries after 1 and 2 seconds. Rate limits use 10 and 20 seconds. Permanent failures stop immediately. Cancellation interrupts transfers, child processes and retry waits.
 5. `DownloadPipeline` obtains verified tools and creates a hidden, unique staging folder inside the destination. Video and audio use yt-dlp with Deno and bundled EJS. Snatch requests the best available streams for one item. Gallery downloads use gallery-dl to inspect the post and preserve attachment order. Image selects the first still. Carousel accepts up to 100 items. The generic image fallback accepts a direct image or one explicit same-origin ImageGallery.
-6. `MediaProbe` inspects local output with FFprobe. `MediaNormalizer` applies the same format policy to individual downloads and carousel items. It preserves compatible files and checks converted output before publishing.
+6. FFprobe inspects each staged input. The normalizer keeps compatible files, copies compatible tracks, and verifies converted output before publishing. Single items and carousel items follow the same policy.
 7. `FileNaming` expands the template, sanitizes Windows names and moves files without replacing existing ones. Snatch verifies every item before the first move and checks that all published files exist. Each move is atomic on the destination volume. A later failure can leave earlier items in place.
 
 | Output | Conversion policy |
@@ -21,6 +21,16 @@ Snatch is a Windows x64 tray application built with WPF and [.NET 10 LTS](https:
 | MP4 | Copy compatible H.264 and AAC streams independently. Encode incompatible tracks with FFmpeg. Preserve dimensions, including odd sizes through 4:4:4 encoding. Silent video stays silent. |
 | MP3 | Keep a matching 320 kbps MP3 or encode the selected audio at 320 kbps. Multichannel audio is downmixed to stereo if necessary. Conversion cannot restore lost quality. |
 | JPEG and PNG | Preserve matching images. Test alpha samples when needed. Transparent pixels select PNG. Opaque images use high-quality JPEG. Image conversion uses the first frame. |
+
+## Video performance
+
+The video selector ranks resolution, frame rate, dynamic range and source quality before codec compatibility. It leaves the audio-only selector independent. The downloader merges adaptive tracks in one yt-dlp invocation. A compatible MP4 then requires just one verification probe and a move. When conversion is needed, one FFmpeg command handles both tracks. The local MP4 writer skips the second full-file pass that would move the index to the front for progressive streaming.
+
+Short, small clips go straight to software when their duration times pixel count is below two seconds of 720p. For other incompatible video, Snatch tries NVENC, AMF, then Quick Sync. The verified FFmpeg executable must produce four frames from a local synthetic signal. Concurrent requests share the result. An encoder failure starts a five-minute cooldown. A failed hardware conversion or invalid output triggers one software attempt using the original input and a separate output path. Cancellation, permission failures and full disks bypass this retry.
+
+Software uses x264 veryfast at CRF 17. Each encoder gets a thread budget at launch based on logical CPU count and current encoding concurrency. Hardware encoding can produce larger files. Neither path forces a new frame rate or rescales the picture.
+
+The optional pipeline observer aggregates elapsed time by phase in memory without receiving file names, URLs or command output. The desktop app runs without this observer. See [performance checks](docs/PERFORMANCE.md).
 
 ## Windows UI
 

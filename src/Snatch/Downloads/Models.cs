@@ -8,7 +8,11 @@ using Snatch.Dependencies;
 namespace Snatch.Downloads;
 
 public enum MediaKind { Video, Audio, Image, Carousel }
-public enum JobStage { Queued, Preparing, Downloading, Processing, Retrying, Completed, Cancelled, Failed }
+public enum JobStage
+{
+    Queued, Preparing, Extracting, Downloading, Merging, Probing, Converting, Finalizing,
+    Retrying, Completed, Cancelled, Failed
+}
 public enum DownloadError
 {
     InvalidUrl, Unsupported, Unavailable, Restricted, Network, RateLimit, DiskFull,
@@ -17,7 +21,7 @@ public enum DownloadError
 
 public sealed record JobUpdate(Guid Id, MediaKind Kind, JobStage Stage, double? Percent = null,
     long Bytes = 0, double BytesPerSecond = 0, DownloadError? Error = null,
-    string? Detail = null, long? TotalBytes = null);
+    string? Detail = null, long? TotalBytes = null, TimeSpan? Remaining = null);
 
 public sealed record DownloadOptions
 {
@@ -43,7 +47,7 @@ internal sealed record DownloadRequest(Guid Id, string Url, MediaKind Kind, Down
 internal sealed record MediaInfo(string Title, string Author, string Id);
 internal sealed record OutputFile(string Path, MediaInfo Info);
 internal sealed record Transfer(DownloadRequest Job, Uri Source, ToolPaths Tools, string Directory,
-    Action<JobUpdate> Report);
+    Action<JobUpdate> Report, PipelineProfile? Profile = null);
 
 internal interface IMediaProvider
 {

@@ -11,7 +11,8 @@ namespace Snatch.Downloads;
 
 internal sealed record VideoTrack(int Index, string Codec, int Width, int Height, string Pixels)
 {
-    internal bool Compatible => Codec == "h264" && Pixels is "yuv420p" or "yuvj420p";
+    internal bool Compatible => Codec == "h264" && (Pixels is "yuv420p" or "yuvj420p"
+        || Pixels == "yuv444p" && (Width % 2 != 0 || Height % 2 != 0));
     internal bool DeepAlpha => Pixels is "rgba64be" or "rgba64le" or "ya16be" or "ya16le" or "gbrap16be" or "gbrap16le";
 }
 
@@ -27,6 +28,7 @@ internal sealed record MediaProbe(string Format, string Brand, VideoTrack? Video
 
     internal static async Task<MediaProbe> ReadAsync(Transfer transfer, FileInfo file, CancellationToken token)
     {
+        transfer.Profile?.Switch(PipelinePhase.Probing);
         if (!string.Equals(file.DirectoryName, transfer.Directory, StringComparison.OrdinalIgnoreCase)
             || !file.Exists || file.Length == 0 || file.Attributes.HasFlag(FileAttributes.ReparsePoint)
             || file.Name.IndexOfAny([':', '%', '*', '?']) >= 0 || file.Name.StartsWith('-'))

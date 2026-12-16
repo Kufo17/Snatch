@@ -9,7 +9,7 @@ using Snatch.Dependencies;
 
 namespace Snatch.Downloads;
 
-internal sealed class DownloadPipeline(DependencyManager manager)
+internal sealed class DownloadPipeline(DependencyManager manager, Action<PipelineProfile>? observe = null)
 {
     private sealed class ToolProgress(Action<string> report) : IProgress<string>
     {
@@ -30,6 +30,7 @@ internal sealed class DownloadPipeline(DependencyManager manager)
 
     internal async Task RunAsync(DownloadRequest job, Action<JobUpdate> report, CancellationToken token)
     {
+        using var profile = observe == null ? null : new PipelineProfile(observe);
         var source = WebAddress(job.Url);
         string destination = FileNaming.Destination(job.Options);
         Directory.CreateDirectory(destination);
@@ -51,19 +52,24 @@ internal sealed class DownloadPipeline(DependencyManager manager)
         try
         {
             staging.Attributes |= FileAttributes.Hidden;
-            var transfer = new Transfer(job, source, tools, stagingPath, report);
-            report(job.Status(JobStage.Downloading));
+            var transfer = new Transfer(job, source, tools, stagingPath, report, profile);
+            profile?.Switch(PipelinePhase.Extracting);
+            report(job.Status(JobStage.Extracting));
             var provider = job.Kind is MediaKind.Video or MediaKind.Audio ? Video : Gallery;
             var outputs = await provider.DownloadAsync(transfer, token);
             if (outputs.Count == 0 || (job.Kind != MediaKind.Carousel && outputs.Count != 1))
                 throw new DownloadFailure(DownloadError.Unavailable);
-            report(job.Status(JobStage.Processing));
             var ready = new List<OutputFile>(outputs.Count);
             foreach (var output in outputs)
+            {
+                report(job.Status(JobStage.Probing));
                 ready.Add(await MediaNormalizer.PrepareAsync(transfer, output, ready.Count + 1, token));
+            }
 
             // Commit only after the entire post is verified. Never roll back by deleting user-visible files.
             token.ThrowIfCancellationRequested();
+            profile?.Switch(PipelinePhase.Finalizing);
+            report(job.Status(JobStage.Finalizing));
             var written = new List<string>();
             for (int i = 0; i < ready.Count; i++)
             {

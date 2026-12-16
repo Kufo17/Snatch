@@ -131,7 +131,7 @@ try {
     Copy-Item -LiteralPath 'LICENSE', 'README.md', 'CHANGELOG.md', 'RELEASE_NOTES.md', 'THIRD_PARTY_NOTICES.md', 'SECURITY.md', 'ARCHITECTURE.md', 'CONTRIBUTING.md' -Destination $stage
     Copy-Item -LiteralPath 'RELEASE_NOTES.md' -Destination $artifacts -Force
     $docs = New-Item -ItemType Directory -Path (Join-Path $stage 'docs')
-    Copy-Item -LiteralPath 'docs\BROWSERS.md', 'docs\TESTING.md' -Destination $docs.FullName
+    Copy-Item -LiteralPath 'docs\BROWSERS.md', 'docs\TESTING.md', 'docs\PERFORMANCE.md' -Destination $docs.FullName
     $images = New-Item -ItemType Directory -Path (Join-Path $docs.FullName 'images')
     foreach ($name in 'icon', 'settings', 'menu', 'progress', 'completion', 'downloads') {
         Copy-Item -LiteralPath "docs\images\$name.png" -Destination $images.FullName

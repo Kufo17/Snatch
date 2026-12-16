@@ -28,6 +28,8 @@ You can also press a number to choose an action or <kbd>Esc</kbd> to close the m
 
 Snatch requests the best source the provider can access. It keeps compatible streams, merges separate tracks and converts only what needs changing. It never enlarges the picture. Encoding can take time on large videos. A higher audio bitrate cannot restore detail missing from the source.
 
+For equivalent sources, Snatch prefers H.264 and AAC. When video conversion is necessary, it checks NVIDIA NVENC, AMD AMF and Intel Quick Sync with a short test encode. It falls back to software if the driver fails. The progress panel distinguishes merging from conversion and estimates time remaining when FFmpeg reports enough information.
+
 Three downloads can run at once. Extra jobs wait in order. Snatch retries transient network failures up to twice. Use the progress panel to switch between jobs, cancel a transfer or hide the panel. The tray menu brings active downloads back.
 
 ## Install

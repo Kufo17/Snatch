@@ -13,13 +13,16 @@ namespace Snatch.Tests;
 
 internal static class Program
 {
-    private static async Task<int> Main()
+    private static async Task<int> Main(string[] args)
     {
+        if (args is ["--profile", var engines]) return await PipelineBenchmarks.Run(engines);
         (string Label, Func<Task> Run)[] cases = [
             ("Browser adapters, URL validation and UIA selection", () => Sync(BrowserTests.Run)),
             ("Version and integrity checks, failed updates", () => Sync(DependencyTests.Run)),
             ("Providers, output, queue, retries, cancellation and file naming", DownloadTests.Run),
             ("Automatic format selection and media verification", FormatTests.Run),
+            ("Encoder capabilities, caching and CPU budgets", EncoderTests.Run),
+            ("Stream copying, hardware fallback, conversion progress and timing", ProcessingTests.Run),
             ("Stable application releases and installer integrity", UpdateTests.Run),
             ("Versioned configuration, recovery and shortcuts", () => Sync(Settings)),
             ("Work areas at mixed DPI and negative screen origins", () => Sync(Placement)),

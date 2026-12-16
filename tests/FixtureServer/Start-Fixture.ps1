@@ -16,6 +16,8 @@ try {
     New-FixtureMedia -i demo.mp4 -ss 1 '-frames:v' 1 -vf 'format=rgba' one.png
     New-FixtureMedia -i demo.mp4 -ss 3 '-frames:v' 1 -vf 'format=rgba,colorchannelmixer=aa=0.5' two.png
     New-FixtureMedia -i demo.mp4 -vn '-c:a' copy demo.m4a
+    New-FixtureMedia -i demo.mp4 -an '-c:v' copy video.mp4
+    New-FixtureMedia -i demo.mp4 -an '-c:v' libvpx-vp9 -deadline realtime -cpu-used 8 video.webm
     New-FixtureMedia -i demo.mp4 -t 2 '-c:v' libvpx-vp9 -deadline realtime -cpu-used 8 '-c:a' libopus demo.webm
 }
 finally { Pop-Location }

@@ -155,7 +155,11 @@ internal sealed class GalleryProvider : IMediaProvider
             if (item.Manifest)
                 output = await YtDlpProvider.DownloadItemAsync(transfer, item.Url, stem, token, item.Audio);
             else
+            {
+                transfer.Profile?.Switch(PipelinePhase.Downloading);
+                transfer.Report(transfer.Job.Status(JobStage.Downloading));
                 output = await DirectMedia.SaveAsync(transfer, item, stem, index, items.Count, token);
+            }
             outputs.Add(output);
         }
         return outputs;

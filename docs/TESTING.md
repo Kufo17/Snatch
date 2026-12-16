@@ -16,12 +16,16 @@ The runner prints a result for each suite and exits with a nonzero code on failu
 | Dependencies | Engine versions, package integrity, archive paths and recovery after a failed update |
 | Downloads | Provider arguments, progress parsing, post limits, safe filenames, three concurrent jobs, a FIFO queue, two transient retries and cancellation |
 | Formats | Stream selection, H.264 and AAC reuse, MP3 encoding options, JPEG output, transparency detection and rejection of malformed probe data |
+| Encoders | Driver probes, cache sharing, cooldowns, cancellation and software thread budgets |
+| Processing | Stream copying, fallback, reported percentages, estimated time remaining and per-stage timing |
 | Application updates | Semantic version ordering, stable releases, cooldown, rate limits, malformed responses, redirects, checksums and tamper detection |
 | Settings | Migration from versions 1 and 2, default and custom shortcuts, folder preservation, persistence and recovery |
 | Placement | Monitor work areas, mixed DPI, negative coordinates and taskbar edges |
 | Resources | English and Ukrainian translation keys, media and error labels and embedded sound |
 
 ## Media checks
+
+See [performance checks](PERFORMANCE.md) for timed downloads against local DASH manifests and the measured conversion results.
 
 The [fixture server](../tests/FixtureServer/README.md) generates local test media. In a Windows pipeline run, eight downloads with up to three jobs in parallel produced nine files. FFprobe and file hashes confirmed the following results.
 

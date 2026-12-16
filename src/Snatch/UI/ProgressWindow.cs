@@ -66,6 +66,13 @@ internal sealed class ProgressWindow : GlassWindow
             if (job.BytesPerSecond > 0) detail += $" · {Size(job.BytesPerSecond)}/{T("Sec")}";
         }
         if (failed) detail = T(job.Error == DownloadError.Processing ? "ProcessingError" : (job.Error ?? DownloadError.Unknown).ToString());
+        if (job.Remaining is { } eta)
+        {
+            string clock = eta.TotalHours >= 1
+                ? $"{(int)eta.TotalHours}:{eta.Minutes:00}:{eta.Seconds:00}"
+                : $"{eta.Minutes}:{eta.Seconds:00}";
+            detail = string.Format(T("Remaining"), clock);
+        }
         if (string.IsNullOrEmpty(detail) && !done) detail = T(job.Kind.ToString());
         if (count > 1) detail = $"{index + 1}/{count}  ·  {detail}";
         _subtitle.Text = detail; _subtitle.ToolTip = detail;

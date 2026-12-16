@@ -11,6 +11,7 @@ namespace Snatch.Downloads;
 internal static class MediaNormalizer
 {
     private const int Mp3Bitrate = 320_000;
+    private static int _activeEncodes;
 
     internal static async Task<OutputFile> PrepareAsync(Transfer transfer, OutputFile output, int number,
         CancellationToken token)
@@ -37,18 +38,65 @@ internal static class MediaNormalizer
         }
         else
         {
-            var arguments = Arguments(input.Name, final.Name, target, source);
-            await ProcessRunner.RunAsync(transfer.Tools.Ffmpeg, arguments, transfer.Directory, line =>
+            bool encode = target == ".mp4" && source.Video is { Compatible: false };
+            bool remux = target == ".mp4" && !encode && source.Audio is null or { Codec: "aac" };
+            var stage = remux ? JobStage.Merging : JobStage.Converting;
+            transfer.Report(transfer.Job.Status(stage));
+            int active = encode ? Interlocked.Increment(ref _activeEncodes) : 0;
+            try
             {
-                if (kind == MediaKind.Image || source.Duration <= 0 || !line.StartsWith("out_time_us=", StringComparison.Ordinal)
-                    || !long.TryParse(line.AsSpan(12), NumberStyles.Integer, CultureInfo.InvariantCulture, out var micros)) return;
-                double percent = Math.Clamp(micros / 10_000d / source.Duration, 0, 99);
-                transfer.Report(new(transfer.Job.Id, transfer.Job.Kind, JobStage.Processing, percent));
-            }, TimeSpan.FromHours(12), token, DownloadError.Processing);
-            var result = await MediaProbe.ReadAsync(transfer, final, token);
-            if (!Matches(result, target, source)) throw new DownloadFailure(DownloadError.Processing);
+                var encoder = VideoEncoder.Software;
+                if (encode && WorthHardwareStartup(source))
+                {
+                    transfer.Profile?.Switch(PipelinePhase.SelectingEncoder);
+                    encoder = await VideoEncoders.SelectAsync(transfer, source.Video!, token);
+                }
+                await RunWithFallbackAsync(encoder, ConvertAsync, failed =>
+                {
+                    VideoEncoders.Failed(transfer, failed);
+                    // A failed driver may leave a partial output. Never reuse or overwrite it.
+                    final = new FileInfo(Path.Combine(transfer.Directory, $"retry-{number:D3}.mp4"));
+                    transfer.Report(transfer.Job.Status(stage));
+                }, token);
+            }
+            finally
+            {
+                if (encode) Interlocked.Decrement(ref _activeEncodes);
+            }
+
+            async Task ConvertAsync(VideoEncoder encoder)
+            {
+                int concurrent = Math.Max(active, Volatile.Read(ref _activeEncodes));
+                var arguments = Arguments(input.Name, final.Name, target, source, encoder, concurrent);
+                var progress = new ConversionProgress(source.Duration);
+                transfer.Profile?.Switch(remux ? PipelinePhase.Merging : PipelinePhase.Converting);
+                await ProcessRunner.RunAsync(transfer.Tools.Ffmpeg, arguments, transfer.Directory, line =>
+                {
+                    if (kind != MediaKind.Image && progress.Read(line) is { } update)
+                        transfer.Report(new(transfer.Job.Id, transfer.Job.Kind, stage, update.Percent, Remaining: update.Remaining));
+                }, TimeSpan.FromHours(12), token, DownloadError.Processing);
+                var result = await MediaProbe.ReadAsync(transfer, final, token);
+                if (!Matches(result, target, source)) throw new DownloadFailure(DownloadError.Processing);
+            }
         }
         return output with { Path = final.FullName };
+    }
+
+    // Starting a driver costs more than encoding a handful of small frames in software.
+    internal static bool WorthHardwareStartup(MediaProbe source) => source.Video is { } v &&
+        (source.Duration <= 0 || source.Duration * v.Width * v.Height >= 2d * 1280 * 720);
+
+    internal static async Task RunWithFallbackAsync(VideoEncoder selected, Func<VideoEncoder, Task> run,
+        Action<VideoEncoder> failed, CancellationToken token)
+    {
+        try { await run(selected); }
+        catch (DownloadFailure ex) when (selected != VideoEncoder.Software && !token.IsCancellationRequested
+            && ex.Error is DownloadError.Processing or DownloadError.Unavailable)
+        {
+            token.ThrowIfCancellationRequested();
+            failed(selected);
+            await run(VideoEncoder.Software);
+        }
     }
 
     internal static MediaKind SelectKind(MediaKind requested, string extension, MediaProbe source)
@@ -74,9 +122,9 @@ internal static class MediaNormalizer
         return target switch
         {
             ".mp4" => media.Format.StartsWith("mov,mp4,", StringComparison.Ordinal)
-                && media.Brand is "isom" or "mp41" or "mp42" or "avc1" or "iso2" or "iso5" or "iso6"
-                && (video.Compatible || (video.Codec == "h264" && video.Pixels == "yuv444p"
-                    && (video.Width % 2 != 0 || video.Height % 2 != 0)))
+                && media.Brand is "isom" or "mp41" or "mp42" or "avc1" or "iso2" or "iso3" or "iso4"
+                    or "iso5" or "iso6" or "iso7" or "iso8" or "iso9" or "M4V "
+                && video.Compatible
                 && (source.Audio == null ? media.Audio == null : media.Audio?.Codec == "aac")
                 && media.StreamCount == (source.Audio == null ? 1 : 2),
             // FFprobe can select the generic still-image demuxer based on the source bytes.
@@ -86,17 +134,21 @@ internal static class MediaNormalizer
         };
     }
 
-    private static string[] Input(string name) => [
+    private static string[] Input(string name, int decoderThreads = 3) => [
         "-nostdin", "-hide_banner", "-v", "error", "-nostats", "-n", "-xerror",
         "-protocol_whitelist", "file", "-format_whitelist", MediaProbe.Formats,
-        "-threads", "3", "-noautorotate", "-i", name
+        "-threads", decoderThreads.ToString(CultureInfo.InvariantCulture), "-noautorotate", "-i", name
     ];
 
-    internal static string[] Arguments(string sourceName, string outputName, string target, MediaProbe media)
+    internal static string[] Arguments(string sourceName, string outputName, string target, MediaProbe media,
+        VideoEncoder encoder = VideoEncoder.Software, int activeEncodes = 1)
     {
-        var args = new List<string>(Input(sourceName))
+        int decoders = target == ".mp4" && media.Video is { Compatible: false }
+            ? Math.Clamp(Environment.ProcessorCount / Math.Max(1, activeEncodes), 1,
+                encoder == VideoEncoder.Software ? 3 : 8) : 2;
+        var args = new List<string>(Input(sourceName, decoders))
         {
-            "-map_metadata", "-1", "-map_chapters", "-1", "-sn", "-dn", "-progress", "pipe:1"
+            "-map_metadata", "-1", "-map_chapters", "-1", "-sn", "-dn", "-stats_period", "0.25", "-progress", "pipe:1"
         };
         var audio = media.Audio;
         if (target == ".mp3" && audio != null)
@@ -110,20 +162,14 @@ internal static class MediaNormalizer
         {
             args.AddRange(["-map", $"0:{video.Index}"]);
             if (video.Compatible) args.AddRange(["-c:v", "copy"]);
-            else
-            {
-                // 4:2:0 requires even dimensions. Use 4:4:4 for odd sources, never resize or crop.
-                string pixels = video.Width % 2 == 0 && video.Height % 2 == 0 ? "yuv420p" : "yuv444p";
-                args.AddRange(["-c:v", "libx264", "-preset", "fast", "-crf", "17", "-pix_fmt", pixels,
-                    "-threads:v", "4", "-fps_mode", "passthrough"]);
-            }
+            else args.AddRange(VideoEncoders.Arguments(encoder, video, activeEncodes));
             if (audio != null)
             {
                 args.AddRange(["-map", $"0:{audio.Index}"]);
                 if (audio.Codec == "aac") args.AddRange(["-c:a", "copy"]);
                 else args.AddRange(["-c:a", "aac", "-b:a", audio.Channels > 2 ? "384k" : "256k"]);
             }
-            args.AddRange(["-movflags", "+faststart"]);
+            // Local playback doesn't require a second full-file pass to relocate the MP4 index.
         }
         else if (target is ".jpg" or ".png" && media.Video is { } image)
         {
