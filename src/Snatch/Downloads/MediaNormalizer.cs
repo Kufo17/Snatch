@@ -21,7 +21,7 @@ internal static class MediaNormalizer
         if (!DownloadPipeline.IsImage(extension) && !DownloadPipeline.IsAudio(extension) && !DownloadPipeline.IsVideo(extension))
             throw new DownloadFailure(DownloadError.Processing);
 
-        var source = await MediaProbe.ReadAsync(transfer, input, token);
+        var source = output.Probe ?? await MediaProbe.ReadAsync(transfer, input, token);
         MediaKind kind = SelectKind(transfer.Job.Kind, extension, source);
         bool alpha = kind == MediaKind.Image && await HasTransparencyAsync(transfer, input, source, token);
         string target = kind switch
@@ -79,7 +79,7 @@ internal static class MediaNormalizer
                 if (!Matches(result, target, source)) throw new DownloadFailure(DownloadError.Processing);
             }
         }
-        return output with { Path = final.FullName };
+        return new(final.FullName, output.Info);
     }
 
     // Starting a driver costs more than encoding a handful of small frames in software.

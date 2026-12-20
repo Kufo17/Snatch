@@ -42,6 +42,23 @@ var video = File.ReadAllBytes(Path.Combine(root, "demo.mp4"));
 Dictionary<string, (string Type, byte[] Content)> media = new()
 {
     ["/post"] = ("text/html; charset=utf-8", Encoding.UTF8.GetBytes(Page)),
+    ["/cover"] = ("text/html", Encoding.UTF8.GetBytes("""
+        <head><script type="application/ld+json">
+        {"@type":"VideoObject","name":"Original","contentUrl":"/demo.mp4","thumbnail":[
+          {"url":"/gone.jpg","width":1920,"height":1080},
+          {"url":"/invalid.jpg","width":1280,"height":720},
+          {"url":"/two.png","width":640,"height":360}]}
+        </script></head><body><img src="/one.png"><video src="/demo.mp4"></video></body>
+        """)),
+    ["/invalid.jpg"] = ("image/jpeg", Encoding.UTF8.GetBytes("<html>Expired</html>")),
+    ["/unavailable"] = ("text/html", Encoding.UTF8.GetBytes("""
+        <meta property="og:type" content="video.other"><meta property="og:image" content="/gone.jpg">
+        <img src="/one.png"><video src="/demo.mp4"></video>
+        """)),
+    ["/no-cover"] = ("text/html", Encoding.UTF8.GetBytes("""
+        <script type="application/ld+json">{"@type":"VideoObject","contentUrl":"/demo.mp4"}</script>
+        <img src="/one.png"><video src="/demo.mp4"></video>
+        """)),
     ["/one.png"] = ("image/png", File.ReadAllBytes(Path.Combine(root, "one.png"))),
     ["/two.png"] = ("image/png", File.ReadAllBytes(Path.Combine(root, "two.png"))),
     ["/demo.mp4"] = ("video/mp4", video),

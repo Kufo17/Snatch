@@ -80,7 +80,7 @@ internal sealed class PreferenceStore(string root)
                 Downloads = d with
                 {
                     Folder = ValidFolder(d.Folder) ? d.Folder : new DownloadOptions().Folder,
-                    Template = string.IsNullOrWhiteSpace(d.Template) || d.Template.Length > 180 ? "{title}" : d.Template
+                    Template = FileNaming.NormalizeTemplate(d.Template) ?? "{title}"
                 }
             };
             if (migrate && !Save(clean) && root == Storage.Root) Storage.Record("MigrationDeferred");

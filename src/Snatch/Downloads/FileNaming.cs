@@ -16,10 +16,20 @@ public static partial class FileNaming
         RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
     private static partial Regex Device();
 
-    public static string Preview(string template) =>
-        Render(template, new("City lights", "Alex", "1a2b3c"), "example.com", 1, false) + ".mp4";
+    internal const int TemplateLimit = 180;
 
-    internal static string Sanitize(string name, int maxLength = 160)
+    internal static string? NormalizeTemplate(string? template)
+    {
+        template = template?.Trim();
+        if (template is not { Length: > 0 and <= TemplateLimit }) return null;
+        var literals = Slots().Replace(template, "");
+        // Require a known field, reject unmatched braces and never interpret a template as a path.
+        if (literals == template || literals.IndexOfAny(['{', '}', '/', '\\']) >= 0) return null;
+        // Apply device-name rules only after expansion, so a literal prefix cannot grow beyond the limit.
+        return CleanCharacters(template, TemplateLimit).Trim();
+    }
+
+    private static string CleanCharacters(string name, int maxLength)
     {
         var result = new StringBuilder();
         foreach (var rune in name.EnumerateRunes())
@@ -32,15 +42,19 @@ public static partial class FileNaming
             else
                 result.Append(rune.ToString());
         }
-        string clean = result.ToString().Trim().Trim('.', ' ');
+        return result.ToString();
+    }
+
+    internal static string Sanitize(string name, int maxLength = 160)
+    {
+        string clean = CleanCharacters(name, maxLength).Trim().Trim('.', ' ');
         if (clean.Length == 0) return "Snatch";
         return Device().IsMatch(clean) ? "_" + clean : clean;
     }
 
     internal static string Render(string template, MediaInfo info, string source, int index, bool numbered)
     {
-        if (string.IsNullOrWhiteSpace(template)) template = "{title}";
-        if (template.Length > 512) template = template[..512];
+        template = NormalizeTemplate(template) ?? "{title}";
         var number = index.ToString("D3", CultureInfo.InvariantCulture);
         string text = Slots().Replace(template, match => match.Groups[1].Value switch
         {

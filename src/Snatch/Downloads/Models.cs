@@ -16,7 +16,7 @@ public enum JobStage
 public enum DownloadError
 {
     InvalidUrl, Unsupported, Unavailable, Restricted, Network, RateLimit, DiskFull,
-    Destination, Permission, Dependency, Processing, Extractor, TooBroad, Unknown
+    Destination, Permission, Dependency, Processing, Extractor, TooBroad, Unknown, MissingCover
 }
 
 public sealed record JobUpdate(Guid Id, MediaKind Kind, JobStage Stage, double? Percent = null,
@@ -45,7 +45,7 @@ internal sealed record DownloadRequest(Guid Id, string Url, MediaKind Kind, Down
 }
 
 internal sealed record MediaInfo(string Title, string Author, string Id);
-internal sealed record OutputFile(string Path, MediaInfo Info);
+internal sealed record OutputFile(string Path, MediaInfo Info, MediaProbe? Probe = null);
 internal sealed record Transfer(DownloadRequest Job, Uri Source, ToolPaths Tools, string Directory,
     Action<JobUpdate> Report, PipelineProfile? Profile = null);
 

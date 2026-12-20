@@ -5,6 +5,7 @@ using Snatch.Updates;
 using System.Windows;
 using System.Windows.Automation;
 using System.Windows.Controls;
+using System.Windows.Controls.Primitives;
 using System.Windows.Input;
 using System.Windows.Media;
 using Microsoft.Win32;
@@ -18,6 +19,7 @@ namespace Snatch.UI;
 internal sealed class SettingsWindow : GlassWindow
 {
     private readonly App _app;
+    private readonly TemplateAutosave _template;
     private Preferences P => _app.Prefs;
     private DownloadOptions D => P.Downloads;
     private readonly StackPanel _page = new();
@@ -33,6 +35,13 @@ internal sealed class SettingsWindow : GlassWindow
     public SettingsWindow(App app) : base(818,404,settings:true)
     {
         _app = app;
+        _template = new(text =>
+        {
+            if (text == null) Notify("BadTemplate");
+            else if (text != D.Template) Save(P with { Downloads = D with { Template = text } });
+        });
+        Deactivated += (_,_) => _template.Flush();
+        Closing += (_,_) => _template.Flush();
         PreviewKeyDown += (_,e) =>
         {
             if (!_recording && e.Key == Key.Escape) { e.Handled = true; Close(); }
@@ -49,6 +58,7 @@ internal sealed class SettingsWindow : GlassWindow
 
     public void Navigate(string section, string? problem = null)
     {
+        _template.Flush();
         Title = "Snatch — " + T("Settings");
         _section = section; _recording = false; _update = null;
         _page.Children.Clear();
@@ -255,12 +265,15 @@ internal sealed class SettingsWindow : GlassWindow
     private void Naming()
     {
         string[] fields = ["{title}","{author}","{source}","{date}","{id}","{index}"];
-        var editor = new TextBox { Text = D.Template, MaxLength = 180, Margin = new(0,7,0,10) };
+        var rows = Column();
+        rows.Margin = new(16,14,16,16);
+        var editor = new TextBox { Text = D.Template, MaxLength = FileNaming.TemplateLimit, Margin = new(0,9,0,12) };
         editor.CaretIndex = editor.Text.Length;
         AutomationProperties.SetName(editor,T("Template"));
-        _page.Children.Add(Label(T("Template")));
-        _page.Children.Add(editor);
-        var buttons = new WrapPanel();
+        editor.TextChanged += (_,_) => { Notify(null); _template.Edit(editor.Text); };
+        rows.Children.Add(Label(T("Template"),14.5));
+        rows.Children.Add(editor);
+        var buttons = new UniformGrid { Columns = fields.Length, Margin = new(-3,0,-3,0) };
         foreach (var field in fields)
         {
             var insert = ButtonFor(field, () =>
@@ -269,26 +282,11 @@ internal sealed class SettingsWindow : GlassWindow
                 int pos = editor.SelectionStart; editor.SelectedText = field;
                 editor.Select(pos + field.Length,0); editor.Focus();
             });
-            insert.Padding = new(9,5,9,5); insert.Margin = new(0,0,6,0); insert.FontSize = 13;
+            insert.Padding = new(6); insert.Margin = new(3,0,3,0); insert.FontSize = 13;
             buttons.Children.Add(insert);
         }
-        _page.Children.Add(buttons);
-        _page.Children.Add(Separator(new(0,19,0,15)));
-        var result = Label(FileNaming.Preview(editor.Text),14);
-        result.Margin = new(0,4,12,0);
-        editor.TextChanged += (_,_) => { result.Text = FileNaming.Preview(editor.Text); Notify(null); };
-        var preview = new DockPanel();
-        var apply = ButtonFor(T("Apply"), () =>
-        {
-            string text = editor.Text.Trim();
-            string rest = fields.Aggregate(text, (s,k) => s.Replace(k,""));
-            if (rest == text || rest.IndexOfAny(['{','}','/','\\']) >= 0) { Notify("BadTemplate"); return; }
-            if (Save(P with { Downloads = D with { Template = text } })) Notify("Saved",false);
-        });
-        apply.Background = Ink("Action"); apply.BorderBrush = Ink("AccentRim"); apply.MinWidth=101;
-        AddRight(preview,apply);
-        preview.Children.Add(new StackPanel { Children = { Label(T("Preview"),13,"Muted"), result } });
-        _page.Children.Add(preview);
+        rows.Children.Add(buttons);
+        Group(rows);
     }
 
     private bool HasNewRelease => _app.Release.Version != "" && _app.Release.Status != UpdateStatus.Current;

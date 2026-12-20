@@ -23,8 +23,10 @@ You can also press a number to choose an action or <kbd>Esc</kbd> to close the m
 | --- | --- | --- |
 | **1** | Video | MP4 with H.264 video and AAC audio when the source has sound |
 | **2** | Audio | MP3 at 320 kbps |
-| **3** | Image | The first photo as a high-quality JPEG, or PNG if any pixels are transparent |
+| **3** | Image | A video’s cover, the first photo in a post, or a direct image. JPEG for opaque images and PNG for transparency |
 | **4** | Carousel | Up to 100 items from a single post, numbered in order and converted individually |
+
+Choose **Image** on a video page to save the highest-resolution cover Snatch can identify and retrieve. This works with public YouTube videos and Shorts, Instagram Reels and video posts, TikTok, Vimeo, Facebook, X and other supported sites when the publisher exposes cover metadata. Snatch skips the video download and never substitutes a screenshot or a frame from the video. If no usable cover is available, it shows an error. On mixed posts, Image still selects the first photo and Carousel keeps the original order.
 
 Snatch requests the best source the provider can access. It keeps compatible streams, merges separate tracks and converts only what needs changing. It never enlarges the picture. Encoding can take time on large videos. A higher audio bitrate cannot restore detail missing from the source.
 
@@ -54,7 +56,7 @@ Click the tray icon to open Settings. Closing the window keeps Snatch running. R
 
 - **General** lets you change the shortcut, toggle the chime and startup, or switch between English and Ukrainian. If another program owns your shortcut, choose a different combination.
 - **Downloads** lets you select a local folder or mapped drive. Snatch chooses the format automatically.
-- **File naming** supports `{title}`, `{author}`, `{source}`, `{date}`, `{id}` and `{index}`. Use **Apply** to save a template. Existing files keep their names. Snatch adds a number to resolve conflicts.
+- **File naming** supports `{title}`, `{author}`, `{source}`, `{date}`, `{id}` and `{index}`. Include at least one field. Changes save automatically when you pause typing or leave the page. An incomplete pattern keeps the last valid template in use. Existing files keep their names. Snatch adds a number to resolve conflicts.
 - **About Snatch** shows versions, app updates and media tool updates.
 
 <details>
@@ -75,7 +77,7 @@ Use a single post or video. Snatch skips live streams and limits broad gallery r
 
 Chrome and Edge have been tested on Windows 11. See [browser support and troubleshooting](docs/BROWSERS.md) for Firefox, Brave, Opera, Vivaldi and other browsers.
 
-**Format limits.** Image mode saves one frame from animated sources. MP3 is stereo or mono. Compatibility encoding can reduce precision for HDR or 10-bit video. Odd video dimensions are preserved using H.264 4:4:4, which some older devices cannot play.
+**Format limits.** Animated image files are saved as still images. MP3 is stereo or mono. Compatibility encoding can reduce precision for HDR or 10-bit video. Odd video dimensions are preserved using H.264 4:4:4, which some older devices cannot play.
 
 ## Updates, privacy and removal
 

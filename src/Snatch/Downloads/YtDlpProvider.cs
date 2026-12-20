@@ -11,6 +11,33 @@ namespace Snatch.Downloads;
 
 internal sealed class YtDlpProvider : IMediaProvider
 {
+    private static string[] Common(ToolPaths tools) => [
+        "--ignore-config", "--no-plugin-dirs", "--no-remote-components", "--no-cache-dir",
+        "--no-js-runtimes", "--js-runtimes", "deno:" + tools.Deno,
+        "--ffmpeg-location", Path.GetDirectoryName(tools.Ffmpeg)!,
+        "--no-playlist", "--playlist-items", "1", "--lazy-playlist", "--match-filter", "!is_live",
+        "--retries", "0", "--extractor-retries", "0", "--socket-timeout", "25", "--encoding", "utf-8"
+    ];
+
+    // Native adapters only. A generic page image need not belong to the video.
+    internal static string[] CoverArguments(ToolPaths tools, Uri page) => [
+        .. Common(tools), "--simulate", "--skip-download", "--no-check-formats", "--ignore-no-formats-error",
+        "--use-extractors", "default,-generic", "--print",
+        "%(.{_type,extractor,webpage_url,title,uploader,id,thumbnail,thumbnails,vcodec,video_ext,playlist_index,width,height,ext,media_type})j",
+        "--", page.AbsoluteUri
+    ];
+
+    internal static async Task<VideoCover?> ReadCoverAsync(Transfer transfer, CancellationToken token)
+    {
+        VideoCover? result = null;
+        await ProcessRunner.RunAsync(transfer.Tools.YtDlp, CoverArguments(transfer.Tools, transfer.Source),
+            transfer.Directory, line =>
+            {
+                if (line.StartsWith('{')) result = CoverMetadata.FromYtDlp(line, transfer.Source);
+            }, TimeSpan.FromMinutes(2), token);
+        return result;
+    }
+
     internal static string[] Arguments(ToolPaths tools, string url, bool audio, string stem = "media")
     {
         // Prefer AVC and AAC only after picture dimensions, frame rate, dynamic range
@@ -21,13 +48,8 @@ internal sealed class YtDlpProvider : IMediaProvider
             : ["--format", "bv*+ba/b/bv", "--merge-output-format", "mp4/mkv",
                "--format-sort", "res,fps,hdr:12,height,width,lang,quality,+vcodec:avc,channels,abr,+acodec:m4a"];
         return [
-            "--ignore-config", "--no-plugin-dirs", "--no-remote-components", "--no-cache-dir",
-            "--no-js-runtimes", "--js-runtimes", "deno:" + tools.Deno,
-            "--ffmpeg-location", Path.GetDirectoryName(tools.Ffmpeg)!,
-            "--no-playlist", "--playlist-items", "1", "--lazy-playlist", "--match-filter", "!is_live",
-            "--abort-on-unavailable-fragments", "--retries", "0", "--fragment-retries", "0",
-            "--extractor-retries", "0", "--socket-timeout", "25", "--concurrent-fragments", "3",
-            "--windows-filenames", "--no-overwrites", "--no-simulate", "--encoding", "utf-8",
+            .. Common(tools), "--abort-on-unavailable-fragments", "--fragment-retries", "0",
+            "--concurrent-fragments", "3", "--windows-filenames", "--no-overwrites", "--no-simulate",
             "--output", stem + ".%(ext)s", "--output-na-placeholder", "null",
             "--print", "before_dl:STAGE DOWNLOAD",
             "--print", "after_move:RESULT [%(filepath)j,%(title)j,%(uploader,artist,channel)j,%(id)j]",

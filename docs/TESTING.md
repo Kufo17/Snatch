@@ -15,6 +15,9 @@ The runner prints a result for each suite and exits with a nonzero code on failu
 | Browser | Adapter selection, URL normalization, partial edits and clipboard restoration conditions |
 | Dependencies | Engine versions, package integrity, archive paths and recovery after a failed update |
 | Downloads | Provider arguments, progress parsing, post limits, safe filenames, three concurrent jobs, a FIFO queue, two transient retries and cancellation |
+| Cover metadata | Native video identification, candidate sizes, original covers, alternate frames, playlists, signed URLs, structured video metadata and unrelated images |
+| Image downloads | Photo and mixed post selection, metadata-only commands, host restrictions, direct images, missing covers and invalid HTTP responses over loopback |
+| File naming | Debounced edits, closing with a pending change, invalid templates, sanitization and preservation of existing settings |
 | Formats | Stream selection, H.264 and AAC reuse, MP3 encoding options, JPEG output, transparency detection and rejection of malformed probe data |
 | Encoders | Driver probes, cache sharing, cooldowns, cancellation and software thread budgets |
 | Processing | Stream copying, fallback, reported percentages, estimated time remaining and per-stage timing |
@@ -39,6 +42,22 @@ The [fixture server](../tests/FixtureServer/README.md) generates local test medi
 | Carousel | Numbered JPEG followed by the transparent PNG |
 
 These checks exercised the download providers and conversion pipeline. Browser behavior, desktop rendering, audio output and live release discovery require separate checks.
+
+## Public Image checks for 1.1.0
+
+On December 20, 2026, the Windows download pipeline saved the images below without importing cookies or signing in. Dimensions are from the saved JPEGs. Each result covers a particular public sample, and availability can change.
+
+| Public sample | Output in pixels |
+| --- | --- |
+| YouTube video and Short | 640 × 480 and 1280 × 720 |
+| Instagram Reel and video post | 1080 × 1920 and 612 × 612 |
+| TikTok video | 540 × 960 |
+| Vimeo video, using public video metadata after the native adapter requested authentication | 1280 × 720 |
+| X single-video post | 676 × 1200 |
+| Facebook video | 960 × 960 |
+| Pinterest photograph | 599 × 411 |
+
+An Instagram photograph returned HTTP 401 through gallery-dl. The other available metadata did not identify an original photo. Another Facebook video was restricted and an X post with two videos had no single cover. Wikimedia Commons rate-limited an image request. Additional Flickr and 500px examples failed extraction, and Pexels and Unsplash restricted access.
 
 ## Desktop workflow
 

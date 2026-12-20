@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.1.0](https://github.com/Kufo17/Snatch/releases/tag/v1.1.0) · 2026-12-20
+
+- Use **Image** to save the best available cover on public video pages. Snatch reads metadata and checks the image without downloading the video. Photo and carousel selection stay the same.
+- Try other declared covers if a candidate is missing or invalid. Show a localized message when a video has no usable cover.
+- Save valid filename templates automatically after a short pause or when leaving Settings. Keep the last valid template while a field is incomplete. Remove the preview and Apply button.
+- Add automated checks for thumbnail ranking, photo selection, inaccessible images, template validation and saved preferences.
+
 ## [1.0.1](https://github.com/Kufo17/Snatch/releases/tag/v1.0.1) · 2026-12-16
 
 - Prefer H.264 and AAC when equivalent streams are available. Keep higher resolutions, frame rates and quality tiers ahead of codec preference.

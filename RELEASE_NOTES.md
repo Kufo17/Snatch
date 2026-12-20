@@ -1,13 +1,12 @@
-## Snatch 1.0.1 for Windows x64
+## Snatch 1.1.0 for Windows x64
 
-Faster video processing, with the same shortcut and automatic MP4 output.
+Choose **Image** on a video page to save its cover. Use the same button for a direct image or the first photo in a post.
 
-- Snatch prefers H.264 and AAC when the source offers equivalent choices. Higher resolution and frame rate still take priority.
-- Compatible MP4 files pass through unchanged. Remuxing copies compatible tracks without re-encoding.
-- Snatch tests NVIDIA NVENC, AMD AMF and Intel Quick Sync automatically. A failed hardware encode falls back to software. Hardware encoding may produce larger files.
-- Progress now separates downloading, merging, conversion and finalization. Conversion shows an estimate of time remaining when available.
+- Snatch checks the available cover sizes and tries another declared image when a link fails. It keeps the original dimensions and saves JPEG or transparent PNG.
+- Cover downloads use metadata and image files. Snatch never downloads the video to generate a thumbnail. A missing cover produces an English or Ukrainian message.
+- **File naming** now saves valid changes automatically, including when you close Settings. All six fields remain available. Incomplete edits leave the last valid template in use.
 
-On an RTX 2060 SUPER, median post-processing for a two-minute 720p VP9 test clip fell from 22.61 to 4.72 seconds. Results vary with hardware and source. See the [benchmark report](https://github.com/Kufo17/Snatch/blob/v1.0.1/docs/PERFORMANCE.md) for the full comparison.
+Availability depends on the public metadata exposed for each post. Some sites require sign-in or limit requests. Snatch does not import browser credentials.
 
 ### Update
 

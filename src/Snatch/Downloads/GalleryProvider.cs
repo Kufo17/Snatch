@@ -16,7 +16,8 @@ namespace Snatch.Downloads;
 internal sealed class GalleryProvider : IMediaProvider
 {
     internal const int Limit = 100;
-    internal sealed record Item(Uri Url, MediaInfo Info, bool Video = false, bool Manifest = false, bool Audio = false);
+    internal sealed record Item(Uri Url, MediaInfo Info, bool Video = false, bool Manifest = false,
+        bool Audio = false, Uri? Poster = null);
 
     internal static string[] Arguments(Uri uri, bool inspect, bool singleFile = false)
     {
@@ -87,8 +88,10 @@ internal sealed class GalleryProvider : IMediaProvider
             var id = Value(data, "post_id", "tweet_id", "shortcode", "pin_id", "id", "media_id", "pageid", "filename");
             bool audio = (DownloadPipeline.IsAudio(ext) && !DownloadPipeline.IsVideo(ext))
                 || Value(data, "type", "media_type") == "audio";
-            yield return (new(uri, new(title == "" ? id : title, author, id),
-                !audio && (manifest || DownloadPipeline.IsVideo(ext)), manifest, audio), code == 6);
+            bool video = !audio && (manifest || DownloadPipeline.IsVideo(ext) ||
+                !DownloadPipeline.IsImage(ext) && Value(data, "type", "media_type") is "video" or "2");
+            yield return (new(uri, new(title == "" ? id : title, author, id), video, manifest, audio,
+                video ? CoverMetadata.GalleryPoster(data, uri) : null), code == 6);
         }
     }
 
@@ -131,18 +134,54 @@ internal sealed class GalleryProvider : IMediaProvider
         }
     }
 
+    internal static Item? FirstPhoto(IEnumerable<Item> items) =>
+        items.FirstOrDefault(item => !item.Video && !item.Audio);
+
     public async Task<IReadOnlyList<OutputFile>> DownloadAsync(Transfer transfer, CancellationToken token)
     {
+        bool image = transfer.Job.Kind == MediaKind.Image;
+        if (image && CoverDownloader.IsVideoPage(transfer.Source))
+            return [await CoverDownloader.DownloadAsync(transfer, token)];
+
         var items = new List<Item>();
         try { await ExtractAsync(transfer, transfer.Source, items, token); }
         catch (DownloadFailure failure) when (failure.Error == DownloadError.Unsupported && items.Count == 0)
         {
-            // No recognized site. Accept an actual image response or a single explicit ImageGallery.
-            items.AddRange(await DirectMedia.DiscoverAsync(transfer.Source, token));
+            string? page;
+            try { page = await DirectMedia.ReadPageAsync(transfer.Source, image, token); }
+            catch (DownloadFailure unavailable) when (image && unavailable.Error is
+                DownloadError.Unsupported or DownloadError.Restricted or DownloadError.Unavailable)
+            {
+                // A native video adapter can work even if the public HTML is too large or inaccessible.
+                return [await CoverDownloader.DownloadAsync(transfer, token, html: "", original: unavailable.Error)];
+            }
+            if (page == null) items.Add(DirectMedia.ItemFrom(transfer.Source) with { Video = false, Audio = false });
+            else items.AddRange(DirectMedia.ParseGallery(transfer.Source, page));
+            if (items.Count == 0)
+            {
+                if (!image) throw;
+                return [await CoverDownloader.DownloadAsync(transfer, token, html: page)];
+            }
+        }
+        catch (DownloadFailure failure) when (image && items.Count == 0 &&
+            failure.Error is DownloadError.Unavailable or DownloadError.Extractor or DownloadError.Restricted)
+        {
+            return [await CoverDownloader.DownloadAsync(transfer, token, original: failure.Error)];
         }
 
-        if (transfer.Job.Kind == MediaKind.Image)
-            items = items.Where(item => !item.Video && !item.Audio).Take(1).ToList();
+        if (image)
+        {
+            if (FirstPhoto(items) is { } photo) items = [photo];
+            else if (items is [{ Video: true } video])
+            {
+                if (video.Url == transfer.Source && !video.Manifest)
+                    throw new DownloadFailure(DownloadError.MissingCover);
+                return [await CoverDownloader.DownloadAsync(transfer, token, video)];
+            }
+            else if (items.Count == 0)
+                return [await CoverDownloader.DownloadAsync(transfer, token, original: DownloadError.Unavailable)];
+            else throw new DownloadFailure(DownloadError.Unavailable);
+        }
         if (items.Count == 0) throw new DownloadFailure(DownloadError.Unavailable);
         if (items.Count > Limit) throw new DownloadFailure(DownloadError.TooBroad);
 

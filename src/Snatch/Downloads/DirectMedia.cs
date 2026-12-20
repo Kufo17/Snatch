@@ -17,7 +17,7 @@ internal static partial class DirectMedia
 {
     private static readonly HttpClient Http = new(new SocketsHttpHandler
     {
-        UseCookies = false, AllowAutoRedirect = false,
+        UseCookies = false, AllowAutoRedirect = false, MaxResponseDrainSize = 0,
         ConnectTimeout = TimeSpan.FromSeconds(20), PooledConnectionLifetime = TimeSpan.FromMinutes(2)
     }) { Timeout = TimeSpan.FromSeconds(40) };
 
@@ -88,12 +88,15 @@ internal static partial class DirectMedia
         return entries;
     }
 
-    internal static async Task<List<Item>> DiscoverAsync(Uri source, CancellationToken token)
+    // A null page denotes an image response. Never buffer a video as an HTML page.
+    internal static async Task<string?> ReadPageAsync(Uri source, bool image, CancellationToken token)
     {
         using var response = await OpenAsync(source, token);
         string? type = response.Content.Headers.ContentType?.MediaType;
         if (type?.StartsWith("image/", StringComparison.OrdinalIgnoreCase) == true)
-            return [ItemFrom(source)];
+            return null;
+        if (image && type?.StartsWith("video/", StringComparison.OrdinalIgnoreCase) == true)
+            throw new DownloadFailure(DownloadError.MissingCover);
         if (type is not ("text/html" or "application/xhtml+xml") || response.Content.Headers.ContentLength > 2_000_000)
             throw new DownloadFailure(DownloadError.Unsupported);
         using var timeout = CancellationTokenSource.CreateLinkedTokenSource(token);
@@ -108,8 +111,7 @@ internal static partial class DirectMedia
             if (memory.Length > 2_000_000) throw new DownloadFailure(DownloadError.Unsupported);
         }
 
-        var items = ParseGallery(source, Encoding.UTF8.GetString(memory.GetBuffer(), 0, (int)memory.Length));
-        return items.Count > 0 ? items : throw new DownloadFailure(DownloadError.Unsupported);
+        return Encoding.UTF8.GetString(memory.GetBuffer(), 0, (int)memory.Length);
     }
 
     internal static string Detect(ReadOnlySpan<byte> bytes)
@@ -151,10 +153,14 @@ internal static partial class DirectMedia
     }
 
     internal static async Task<OutputFile> SaveAsync(Transfer transfer, Item item, string stem, int index,
-        int count, CancellationToken token)
+        int count, CancellationToken token, bool cover = false)
     {
         using var response = await OpenAsync(item.Url, token);
         var total = response.Content.Headers.ContentLength;
+        const int maxCoverBytes = 32 * 1024 * 1024;
+        if (cover && (total > maxCoverBytes ||
+            response.Content.Headers.ContentType?.MediaType?.StartsWith("video/", StringComparison.OrdinalIgnoreCase) == true))
+            throw new DownloadFailure(DownloadError.Unsupported);
         using var deadline = CancellationTokenSource.CreateLinkedTokenSource(token);
         deadline.CancelAfter(TimeSpan.FromSeconds(40));
         await using var body = await response.Content.ReadAsStreamAsync(deadline.Token);
@@ -171,6 +177,7 @@ internal static partial class DirectMedia
         long bytes = 0, last = 0;
         while (read > 0)
         {
+            if (cover && bytes + read > maxCoverBytes) throw new DownloadFailure(DownloadError.Unsupported);
             await file.WriteAsync(buffer.AsMemory(0, read), token);
             bytes += read;
             if (progress.ElapsedMilliseconds - last >= 150)
