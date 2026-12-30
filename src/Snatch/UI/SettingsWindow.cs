@@ -1,6 +1,7 @@
 using System;
 using System.Diagnostics;
 using System.Linq;
+using System.IO;
 using Snatch.Updates;
 using System.Windows;
 using System.Windows.Automation;
@@ -16,23 +17,27 @@ using static Snatch.Localization.Strings;
 
 namespace Snatch.UI;
 
-internal sealed class SettingsWindow : GlassWindow
+internal sealed class SettingsWindow : BirchWindow
 {
     private readonly App _app;
     private readonly TemplateAutosave _template;
     private Preferences P => _app.Prefs;
     private DownloadOptions D => P.Downloads;
-    private readonly StackPanel _page = new();
-    private readonly TextBlock _status = Label("",12.5,"Muted");
-    private readonly TextBlock _message = Label("",12.5,"Warning");
+    private StackPanel _page = null!;
+    private TextBlock _status = null!, _message = null!;
     private string _section = "General";
     private bool _recording;
     internal bool RecordingShortcut => _recording;
     private Button? _update;
     private TextBlock? _releaseLabel, _badge;
-    private static readonly string[] Sections = ["General","Downloads","Naming","About"];
+    private Border? _editor;
+    private ComboBox? _preset;
+    private TextBox? _templateBox;
+    private bool _editing;
+    private const double NormalHeight = 400 + MarginSize*2, EditorHeight = 144;
+    internal static readonly string[] Templates = ["{title}", "{author} – {title}", "{date} – {title}"];
 
-    public SettingsWindow(App app) : base(818,404,settings:true)
+    public SettingsWindow(App app) : base(540,400,settings:true)
     {
         _app = app;
         _template = new(text =>
@@ -40,15 +45,23 @@ internal sealed class SettingsWindow : GlassWindow
             if (text == null) Notify("BadTemplate");
             else if (text != D.Template) Save(P with { Downloads = D with { Template = text } });
         });
+        Plant("NorthWest",148,119,1,3);
+        Plant("SouthEast",107,73,13,12,true,true);
+        var work = Desktop.Cursor();
+        MaxHeight = work.Area.Height / work.Scale;
+        DpiChanged += (_,_) => Dispatcher.BeginInvoke(() => Desktop.Fit(this,Width,Height));
         Deactivated += (_,_) => _template.Flush();
         Closing += (_,_) => _template.Flush();
         PreviewKeyDown += (_,e) =>
         {
-            if (!_recording && e.Key == Key.Escape) { e.Handled = true; Close(); }
+            if (_recording || e.Key != Key.Escape || _preset?.IsDropDownOpen == true ||
+                e.OriginalSource is ComboBox { IsDropDownOpen:true }) return;
+            e.Handled = true;
+            if (_editing) Expand(false);
+            else if (_section == "About") Navigate("General");
+            else Dismiss();
         };
     }
-
-    private static Border Separator(Thickness margin) => new() { Height=1, Background=Ink("Line"), Margin=margin };
 
     private static void AddRight(DockPanel panel, UIElement element)
     {
@@ -59,68 +72,87 @@ internal sealed class SettingsWindow : GlassWindow
     public void Navigate(string section, string? problem = null)
     {
         _template.Flush();
-        Title = "Snatch — " + T("Settings");
-        _section = section; _recording = false; _update = null;
-        _page.Children.Clear();
-        if (_page.Parent is ScrollViewer previous) previous.Content = null;
-        if (_status.Parent is Panel panel) { panel.Children.Remove(_status); panel.Children.Remove(_message); }
-        _message.Text = problem == null ? "" : T(problem);
-        _message.Foreground = Ink("Warning");
-        var root = new DockPanel();
+        _section = section == "About" ? section : "General";
+        bool about = _section == "About";
+        Title = "Snatch — " + T(about ? "About" : "Settings");
+        _editing = _recording = false;
+        _update = null;
+        _editor = null;
+        _preset = null;
+        _templateBox = null;
+        BeginAnimation(HeightProperty,null);
+        Height = NormalHeight;
+        Width = (P.Language == "uk" ? 584 : 540) + MarginSize*2;
+        if (IsVisible) Desktop.Fit(this,Width,Height);
+        var root = new DockPanel { Margin = new(19,0,19,0) };
         Shell.Child = root;
-        var header = new DockPanel { Height = 46, Background=Brushes.Transparent, Margin = new(19,0,7,0) };
-        header.MouseLeftButtonDown += (_,e) => { if (e.ButtonState == MouseButtonState.Pressed) DragMove(); };
-        var close = IconButton("Close",T("Close"), Close); close.Width = 43; AddRight(header, close);
-        var minimize = IconButton("Min",T("Min"), () => WindowState = WindowState.Minimized);
-        minimize.Width = 43; AddRight(header, minimize);
-        header.Children.Add(Mark(21)); header.Children.Add(Label(Title,14,"Text",true));
-        var titleBar = new Border { Child = header, BorderBrush = Ink("Line"), BorderThickness = new(0,0,0,1) };
-        DockPanel.SetDock(titleBar,Dock.Top);
-        root.Children.Add(titleBar);
-
-        var nav = new StackPanel { Margin = new(13,19,13,0) };
-        foreach (string key in Sections)
+        var header = new DockPanel { Height = 59, Background = Brushes.Transparent, Margin = new(9,0,-7,0) };
+        header.MouseLeftButtonDown += (_,e) =>
         {
-            var elem = new StackPanel { Orientation = Orientation.Horizontal };
-            var icon = Glyph(key,20); icon.Margin = new(0,0,14,0);
-            elem.Children.Add(icon); elem.Children.Add(Label(T(key),14.5,"Text",key == section));
-            if (key == "About")
-            {
-                _badge = Label("●",12,"Accent");
-                _badge.Margin = new(9,0,0,0);
-                _badge.Visibility = HasNewRelease ? Visibility.Visible : Visibility.Collapsed;
-                elem.Children.Add(_badge);
-            }
-            var b = ButtonFor(elem, () => Navigate(key), T(key), true);
-            b.HorizontalContentAlignment = HorizontalAlignment.Left;
-            b.Height = 45; b.Margin = new(0,0,0,5);
-            if (key == section)
-            {
-                b.Background = Ink("Highlight");
-                b.BorderBrush = Ink("AccentRim");
-            }
-            nav.Children.Add(b);
-        }
-        root.Children.Add(new Border { Child=nav, Width=214, Background=Ink("Sidebar"),
-            BorderBrush=Ink("Line"), BorderThickness = new(0,0,1,0) });
-
-        var main = new DockPanel { Margin = new(24,21,24,10) };
-        var heading = Label(T(section),20,"Text",true);
-        heading.Margin = new(0,0,0,15);
-        DockPanel.SetDock(heading,Dock.Top); main.Children.Add(heading);
-        var feedback = new Grid { Height=26, Children = { _status, _message } };
-        DockPanel.SetDock(feedback,Dock.Bottom); main.Children.Add(feedback);
-        var scroll = new ScrollViewer { VerticalScrollBarVisibility=ScrollBarVisibility.Auto,
-            HorizontalScrollBarVisibility=ScrollBarVisibility.Disabled, Content=_page };
-        main.Children.Add(scroll); root.Children.Add(main);
-        switch (section)
+            if (e.ButtonState == MouseButtonState.Pressed) DragMove();
+        };
+        var close = IconButton("Close",T("Close"), Dismiss);
+        AddRight(header, close);
+        var more = IconButton("More",T("More"), null);
+        more.Click += (_,_) => ShowMore(more);
+        var end = new Grid { Children = { more } };
+        _badge = Label("●",10,"Accent");
+        _badge.HorizontalAlignment = HorizontalAlignment.Right;
+        _badge.VerticalAlignment = VerticalAlignment.Top;
+        _badge.Margin = new(0,10,0,0);
+        _badge.IsHitTestVisible = false;
+        _badge.Visibility = HasNewRelease ? Visibility.Visible : Visibility.Collapsed;
+        end.Children.Add(_badge);
+        AddRight(header, end);
+        if (about)
+            header.Children.Add(IconButton("Back",T("Settings"),() => Navigate("General")));
+        else
         {
-            case "General": General(); break;
-            case "Downloads": Downloads(); break;
-            case "Naming": Naming(); break;
-            case "About": About(); break;
+            var mark = Glyph("Downloads",26);
+            mark.Margin = new(6,1,0,0);
+            header.Children.Add(mark);
         }
-        RefreshStatus();
+        var title = Label(about ? T("About") : "Snatch",22,strong:true);
+        title.Margin = new(8,0,0,0);
+        header.Children.Add(title);
+        var top = new Border { Child = header, BorderBrush=Ink("Line"), BorderThickness = new(0,0,0,1) };
+        DockPanel.SetDock(top,Dock.Top);
+        root.Children.Add(top);
+        _status = Label("",12.5,"Muted");
+        _message = Label("",12.5,"Warning");
+        _message.TextWrapping = TextWrapping.Wrap;
+        var feedback = new Grid { MinHeight=21, Margin=new(14,0,47,4), Children={ _status,_message } };
+        DockPanel.SetDock(feedback,Dock.Bottom);
+        root.Children.Add(feedback);
+        _page = new StackPanel { Margin = about ? new(15,16,15,0) : new(7,7,7,0) };
+        root.Children.Add(new ScrollViewer { VerticalScrollBarVisibility=ScrollBarVisibility.Auto, Focusable=false,
+            HorizontalScrollBarVisibility=ScrollBarVisibility.Disabled, Content=_page });
+        if (about) About();
+        else General();
+        Notify(problem);
+    }
+
+    private void OpenGitHub()
+    {
+        try { Process.Start(new ProcessStartInfo(AppUpdater.RepositoryUrl) { UseShellExecute = true })?.Dispose(); }
+        catch (Exception ex) { Storage.Record("Link",ex.HResult); Notify("Network"); }
+    }
+
+    private void ShowMore(Button button)
+    {
+        var menu = new ContextMenu { PlacementTarget=button, Placement=PlacementMode.Bottom };
+        void Item(string name, Action action)
+        {
+            var item = new MenuItem { Header = name };
+            item.Click += (_,_) => action();
+            menu.Items.Add(item);
+        }
+        Item(T("About"),() => Navigate("About"));
+        Item(T("CheckApp"),() => { Navigate("About"); _app.CheckForUpdates(true); });
+        Item(T("Update"),() => { Navigate("About"); _app.StartEngineUpdate(true); });
+        Item("GitHub",OpenGitHub);
+        if (_app.HasJobs) Item(T("Show"),_app.ShowJobs);
+        menu.IsOpen = true;
     }
 
     public void RefreshStatus(bool reload = false)
@@ -139,40 +171,40 @@ internal sealed class SettingsWindow : GlassWindow
         RefreshStatus();
     }
 
-    private bool Save(Preferences value)
+    private bool Save(Preferences value, bool checkShortcut = false)
     {
-        string? error = _app.Apply(value);
+        string? error = _app.Apply(value,checkShortcut);
         Notify(error);
         return error == null;
     }
 
-    private static StackPanel Column() => new() { Margin=new(16,0,16,0) };
-
-    private void Group(StackPanel rows) => _page.Children.Add(new Border
+    private void Row(string name, FrameworkElement control, double height = 50)
     {
-        CornerRadius = new(16), Background = Ink("Panel"), BorderBrush=Ink("Rim"),
-        BorderThickness = new(1), Child=rows
-    });
-
-    private static void Row(StackPanel rows, string name, FrameworkElement control, double height = 58)
-    {
-        if (rows.Children.Count > 0) rows.Children.Add(Separator(new(0)));
-        var row = new DockPanel { Height = height };
+        if (_page.Children.Count > 0) _page.Children.Add(Separator(new(0)));
+        var row = new DockPanel { Height = height, Margin = new(10,0,6,0) };
         AutomationProperties.SetName(control,T(name));
         control.VerticalAlignment = VerticalAlignment.Center;
-        AddRight(row, control);
-        row.Children.Add(Label(T(name),14.5));
-        rows.Children.Add(row);
+        AddRight(row,control);
+        row.Children.Add(Label(T(name),18));
+        _page.Children.Add(row);
     }
 
-    private static CheckBox Switch(bool initial, Func<bool,bool> apply)
+    internal static CheckBox Switch(bool initial, Func<bool,bool> apply)
     {
         var check = new CheckBox { IsChecked = initial };
-        check.Click += (_,_) =>
+        // UI Automation's Toggle pattern can change IsChecked without raising Click.
+        bool restoring = false;
+        void Changed(object sender, RoutedEventArgs e)
         {
+            if (restoring) return;
             bool value = check.IsChecked == true;
-            if (!apply(value)) check.IsChecked = !value;
-        };
+            if (apply(value)) return;
+            restoring = true;
+            try { check.IsChecked = !value; }
+            finally { restoring = false; }
+        }
+        check.Checked += Changed;
+        check.Unchecked += Changed;
         return check;
     }
 
@@ -183,19 +215,33 @@ internal sealed class SettingsWindow : GlassWindow
         return combo;
     }
 
+    private static StackPanel Keycaps(Shortcut shortcut)
+    {
+        var stack = new StackPanel { Orientation = Orientation.Horizontal };
+        foreach (var key in shortcut.ToString().Split(" + "))
+        {
+            if (stack.Children.Count != 0)
+            {
+                var plus = Label("+",18);
+                plus.TextAlignment = TextAlignment.Center;
+                plus.Width = 25;
+                stack.Children.Add(plus);
+            }
+            stack.Children.Add(Cap(key,key switch { "Shift" => 58, "Ctrl" => 54, "Alt" => 49, _ => key.Length>1 ? 43 : 37 }));
+        }
+        return stack;
+    }
+
     private void General()
     {
-        var rows = Column();
-        Row(rows,"Auto",Switch(Startup.Enabled, on =>
-        {
-            bool applied = Startup.Set(on);
-            Notify(applied ? null : "AutoFailed");
-            return applied;
-        }));
-        var key = new Button { Content = P.Hotkey.ToString(), FontWeight=FontWeights.SemiBold, MinWidth=138 };
+        var key = new Button { Content=Keycaps(P.Hotkey), Padding=new(0), MinWidth=276,
+            Height=34, HorizontalContentAlignment=HorizontalAlignment.Right };
+        ClearButton(key);
+        AutomationProperties.SetHelpText(key,P.Hotkey.ToString());
         void Stop()
         {
-            _recording = false; key.Content = P.Hotkey.ToString();
+            _recording = false; key.Content = Keycaps(P.Hotkey);
+            AutomationProperties.SetHelpText(key,P.Hotkey.ToString());
         }
         key.Click += (_,_) =>
         {
@@ -211,17 +257,46 @@ internal sealed class SettingsWindow : GlassWindow
             if (pressed == Key.Escape) { Stop(); Notify(null); return; }
             var shortcut = new Shortcut(Keyboard.Modifiers,pressed);
             if (!shortcut.Valid) return;
-            Save(P with { Hotkey = shortcut, HotkeyCustomized = shortcut != Shortcut.Default });
+            Save(P with { Hotkey = shortcut, HotkeyCustomized = shortcut != Shortcut.Default },checkShortcut:true);
             Stop();
         };
-        Row(rows,"Shortcut",key);
-        Row(rows,"Sound",Switch(P.Sound, on => Save(P with { Sound=on })));
-        Row(rows,"Language", Choice(["English","Українська"], P.Language == "uk" ? 1 : 0,155,i =>
+
+        Row("Shortcut",key,52);
+        var folder = new DockPanel { Width = 277 };
+        var browse = ButtonFor(Glyph("More",18), () =>
         {
+            if (PickFolder(D.Folder) is { } path && Save(P with { Downloads = D with { Folder = path } }))
+                Navigate("General");
+        }, T("Browse"));
+        browse.Padding = new(0);
+        browse.Width = 36;
+        browse.Height = 31;
+        browse.Margin = new(9,0,0,0);
+        browse.ToolTip = T("Browse");
+        AddRight(folder,browse);
+        var icon = Glyph("OpenFolder",23);
+        icon.Margin = new(12,0,11,0);
+        var dir = Label(new DirectoryInfo(D.Folder).Name,16);
+        dir.Margin = new(0,0,8,0);
+        var field = Raised(new DockPanel { Children = { icon, dir } });
+        field.Height = 31;
+        field.ToolTip = D.Folder;
+        folder.Children.Add(field);
+        Row("Folder",folder);
+        Naming();
+        Row("Auto",Switch(Startup.Enabled, on =>
+        {
+            bool applied = Startup.Set(on);
+            Notify(applied ? null : "AutoFailed");
+            return applied;
+        }),47);
+        Row("Sound",Switch(P.Sound, on => Save(P with { Sound=on })),47);
+        Row("Language", Choice(["English","Українська"], P.Language == "uk" ? 1 : 0,277,i =>
+        {
+            _template.Flush();
             if (Save(P with { Language = i == 1 ? "uk" : "en" })) Navigate("General");
             else Navigate("General","SaveFailed");
         }));
-        Group(rows);
     }
 
     private string? PickFolder(string location)
@@ -233,47 +308,41 @@ internal sealed class SettingsWindow : GlassWindow
         return null;
     }
 
-    private void Downloads()
+    private int PresetIndex
     {
-        var rows = Column();
-        var folder = new DockPanel { Height=76 };
-        AddRight(folder,ButtonFor(T("Browse"), () =>
+        get
         {
-            if (PickFolder(D.Folder) is { } path && Save(P with { Downloads = D with { Folder = path } }))
-                Navigate("Downloads");
-        }));
-        var path = Label(D.Folder,13,"Muted"); path.Margin = new(0,4,10,0); path.ToolTip=D.Folder;
-        folder.Children.Add(new StackPanel { VerticalAlignment = VerticalAlignment.Center,
-            Children = { Label(T("Folder"),14.5), path } });
-        rows.Children.Add(folder);
-        Group(rows);
-        var formats = Label(T("AutomaticFormats"),14.5,"Text",true);
-        formats.Margin = new(2,19,0,8);
-        _page.Children.Add(formats);
-        foreach (var (kind,format) in new[] { ("Video","MP4  ·  H.264 + AAC"), ("Audio",T("FormatAudio")), ("Image",T("FormatImage")) })
-        {
-            var row = new DockPanel { Height=36, Margin=new(3,0,3,0) };
-            var icon = Glyph(kind,18);
-            icon.Margin = new(0,0,12,0);
-            row.Children.Add(icon);
-            AddRight(row,Label(format,13.5,"Muted"));
-            row.Children.Add(Label(T(kind),14));
-            _page.Children.Add(row);
+            int index = Array.IndexOf(Templates,D.Template);
+            return index < 0 ? Templates.Length : index;
         }
     }
 
     private void Naming()
     {
         string[] fields = ["{title}","{author}","{source}","{date}","{id}","{index}"];
-        var rows = Column();
-        rows.Margin = new(16,14,16,16);
-        var editor = new TextBox { Text = D.Template, MaxLength = FileNaming.TemplateLimit, Margin = new(0,9,0,12) };
-        editor.CaretIndex = editor.Text.Length;
+        _preset = Choice([T("Original"),T("AuthorTitle"),T("DateTitle"),T("Custom")],PresetIndex,277);
+        var edit = IconButton("Edit",T("Template"),() => Expand(!_editing));
+        edit.HorizontalAlignment = HorizontalAlignment.Right;
+        edit.Margin = new(0,0,31,0);
+        edit.Visibility = PresetIndex == Templates.Length ? Visibility.Visible : Visibility.Collapsed;
+        var control = new Grid { Children = { _preset,edit } };
+        Row("Naming",control);
+        AutomationProperties.SetName(_preset,T("Naming"));
+        var editor = _templateBox = new TextBox { MaxLength=FileNaming.TemplateLimit };
         AutomationProperties.SetName(editor,T("Template"));
-        editor.TextChanged += (_,_) => { Notify(null); _template.Edit(editor.Text); };
-        rows.Children.Add(Label(T("Template"),14.5));
-        rows.Children.Add(editor);
-        var buttons = new UniformGrid { Columns = fields.Length, Margin = new(-3,0,-3,0) };
+        var rows = new StackPanel { Margin=new(10,0,6,0) };
+        var input = new DockPanel();
+        var done = ButtonFor(T("Done"), () => Expand(false));
+        done.Margin = new(8,0,0,0);
+        done.Padding = new(12,4,12,4);
+        done.Height = 32;
+        AddRight(input,done);
+        input.Children.Add(editor);
+        var caption = Label(T("Template"),14);
+        caption.Margin = new(0,0,0,5);
+        rows.Children.Add(caption);
+        rows.Children.Add(input);
+        var buttons = new UniformGrid { Columns=fields.Length, Margin=new(-3,8,-3,6) };
         foreach (var field in fields)
         {
             var insert = ButtonFor(field, () =>
@@ -282,11 +351,80 @@ internal sealed class SettingsWindow : GlassWindow
                 int pos = editor.SelectionStart; editor.SelectedText = field;
                 editor.Select(pos + field.Length,0); editor.Focus();
             });
-            insert.Padding = new(6); insert.Margin = new(3,0,3,0); insert.FontSize = 13;
+            insert.Padding = new(0,4,0,4); insert.Margin = new(3,0,3,0); insert.FontSize = 13;
             buttons.Children.Add(insert);
         }
         rows.Children.Add(buttons);
-        Group(rows);
+
+        var preview = Label("",13.5,"Muted");
+        rows.Children.Add(preview);
+        _editor = new Border { Height=0, Child=rows, ClipToBounds=true, Visibility=Visibility.Collapsed };
+        _page.Children.Add(_editor);
+        editor.TextChanged += (_,_) =>
+        {
+            Notify(null);
+            var pattern = FileNaming.NormalizeTemplate(editor.Text);
+            preview.Text = pattern == null ? "" : FileNaming.Render(pattern,
+                new(T("Spring"),"Alex","827"),"example.org",1,false) + ".mp4";
+            preview.ToolTip = preview.Text;
+            if (_editing) _template.Edit(editor.Text);
+        };
+        editor.PreviewKeyDown += (_,e) =>
+        {
+            if (e.Key == Key.Enter) { e.Handled = true; Expand(false); }
+        };
+        _preset.SelectionChanged += (_,_) =>
+        {
+            int i = _preset.SelectedIndex;
+            if (i == Templates.Length) { Expand(true); return; }
+            if (i < 0) return;
+            _template.Flush();
+            if (Save(P with { Downloads = D with { Template = Templates[i] } }))
+            {
+                edit.Visibility = Visibility.Collapsed;
+                Expand(false);
+            }
+            else Navigate("General","SaveFailed");
+        };
+        _preset.DropDownClosed += (_,_) => {
+            if (_preset.SelectedIndex == Templates.Length && _editing) editor.Focus();
+        };
+    }
+
+    private void Expand(bool open)
+    {
+        if (_editing == open || _editor == null || _templateBox == null || _preset == null) return;
+        if (open)
+        {
+            _templateBox.Text = D.Template;
+            _editor.Visibility = Visibility.Visible;
+            _templateBox.Focus();
+            _templateBox.Select(_templateBox.Text.Length,0);
+        }
+        else
+        {
+            _template.Flush();
+            _preset.Focus();
+        }
+        _editing = open;
+        double from = _editor.Height, target = open ? EditorHeight : 0;
+        double oldHeight = Height;
+        Height = NormalHeight + target;
+        _editor.Height = target;
+        if (open && IsVisible) Desktop.Fit(this,Width,Height);
+        var editor = _editor;
+        void Finish()
+        {
+            if (_editing || editor != _editor) return;
+            editor.Visibility = Visibility.Collapsed;
+            if (_preset.SelectedIndex != PresetIndex || PresetIndex == Templates.Length)
+                Navigate("General");
+        }
+        if (!Animate) { Finish(); return; }
+        var resize = Motion.Ease(from,target,Motion.Expand);
+        if (!open) resize.Completed += (_,_) => Finish();
+        editor.BeginAnimation(HeightProperty,resize);
+        BeginAnimation(HeightProperty,Motion.Ease(oldHeight,Height,Motion.Expand));
     }
 
     private bool HasNewRelease => _app.Release.Version != "" && _app.Release.Status != UpdateStatus.Current;
@@ -306,19 +444,16 @@ internal sealed class SettingsWindow : GlassWindow
     private void About()
     {
         var top = new DockPanel { Height = 51, Margin = new(1,0,0,14) };
-        top.Children.Add(Mark(45));
-        var git = ButtonFor("GitHub ↗", () =>
-        {
-            try { Process.Start(new ProcessStartInfo(AppUpdater.RepositoryUrl) { UseShellExecute = true })?.Dispose(); }
-            catch (Exception ex) { Storage.Record("Link",ex.HResult); Notify("Network"); }
-        });
+        top.Children.Add(Mark(49));
+        var git = ButtonFor("GitHub ↗", OpenGitHub);
         git.ToolTip = AppUpdater.RepositoryUrl;
         AddRight(top,git);
         top.Children.Add(new StackPanel { VerticalAlignment=VerticalAlignment.Center, Children =
-            { Label("Snatch  " + AppUpdater.CurrentVersion,16,"Text",true), Label(T("OpenSource"),13,"Muted") } });
+            { Label("Snatch  " + AppUpdater.CurrentVersion + "  ·  Birch",17,"Text",true), Label(T("OpenSource"),13,"Muted") } });
         _page.Children.Add(top);
-        var rows = Column();
+        var rows = new StackPanel();
         var release = _app.Release;
+        rows.Children.Add(Separator(new(0)));
         var software = new DockPanel { MinHeight=68, Margin=new(0,7,0,7) };
         var buttonStack = new StackPanel { VerticalAlignment=VerticalAlignment.Center, Margin=new(12,0,0,0) };
         var check = ButtonFor(T("CheckApp"), () => { Notify(null); _app.CheckForUpdates(manual:true); });
@@ -365,6 +500,11 @@ internal sealed class SettingsWindow : GlassWindow
             Label(T("Engines"),14.5,"Text",true), info
         }});
         rows.Children.Add(tools);
-        Group(rows);
+        _page.Children.Add(rows);
+        rows.Children.Add(Separator(new(0)));
+        var formats = Label("MP4  ·  H.264 + AAC     /     " + T("FormatAudio") + "     /     " + T("FormatImage"),12.5,"Muted");
+        formats.TextWrapping = TextWrapping.Wrap;
+        formats.Margin = new(0,11,0,4);
+        rows.Children.Add(formats);
     }
 }

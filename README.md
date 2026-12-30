@@ -1,23 +1,24 @@
-<p align="center"><img src="docs/images/icon.png" width="84" alt=""></p>
+<p align="center"><img src="docs/images/icon.png" width="106" alt="Birch download icon"></p>
 <h1 align="center">Snatch</h1>
-<p align="center">A lightweight Windows media downloader. One shortcut, one click, done.</p>
+<p align="center">Save video, audio, images and carousels from your active browser tab on Windows.</p>
 <p align="center">
   <a href="https://github.com/Kufo17/Snatch/releases/latest/download/Snatch-Setup-x64.exe"><strong>Download for Windows x64</strong></a> ·
   <a href="https://github.com/Kufo17/Snatch/releases/latest/download/Snatch-Portable-x64.zip">Portable ZIP</a> ·
-  <a href="https://github.com/Kufo17/Snatch/releases/latest">Release notes and checksums</a>
+  <a href="https://github.com/Kufo17/Snatch/releases/latest">Release notes and SHA-256</a>
 </p>
 
-Open a video or post in your browser. Press <kbd>Ctrl</kbd> + <kbd>Alt</kbd> + <kbd>Shift</kbd> + <kbd>D</kbd> and click a media type. Snatch reads the active tab, shows progress beside your cursor and plays a short glass chime when the file is ready.
+## Snatch 2.0 — Birch
+
+Open a video or post, press <kbd>Ctrl</kbd> + <kbd>Alt</kbd> + <kbd>Shift</kbd> + <kbd>D</kbd>, then choose what to save. Snatch runs in the notification area. Once the file is ready, click **Download complete** to find it in Explorer.
 
 <p align="center">
-  <img src="docs/images/menu.png" width="292" alt="Media picker with Video, Audio, Image and Carousel">
-  &nbsp;&nbsp;
-  <img src="docs/images/progress.png" width="384" alt="Download at 34 percent with size, speed, stop and hide controls">
+  <img src="docs/images/settings.png" width="504" alt="Single-page Snatch settings with the shortcut, save folder, filename pattern, startup, sound and language">
+  <img src="docs/images/menu.png" width="278" alt="The four keyboard-accessible media choices">
 </p>
 
-### Pick the media, Snatch handles the format
+### Choose a format
 
-You can also press a number to choose an action or <kbd>Esc</kbd> to close the menu.
+Click a row, press a number or use <kbd>↑</kbd> and <kbd>↓</kbd> with <kbd>Enter</kbd>. Press <kbd>Esc</kbd> to dismiss the selector. If the browser address is unavailable, paste an HTTP or HTTPS link into the prompt.
 
 | Key | Action | Saved file |
 | --- | --- | --- |
@@ -26,21 +27,20 @@ You can also press a number to choose an action or <kbd>Esc</kbd> to close the m
 | **3** | Image | A video’s cover, the first photo in a post, or a direct image. JPEG for opaque images and PNG for transparency |
 | **4** | Carousel | Up to 100 items from a single post, numbered in order and converted individually |
 
-Choose **Image** on a video page to save the highest-resolution cover Snatch can identify and retrieve. This works with public YouTube videos and Shorts, Instagram Reels and video posts, TikTok, Vimeo, Facebook, X and other supported sites when the publisher exposes cover metadata. Snatch skips the video download and never substitutes a screenshot or a frame from the video. If no usable cover is available, it shows an error. On mixed posts, Image still selects the first photo and Carousel keeps the original order.
+Three jobs can run together. Extra jobs wait in order. A thin strip of moss shows progress for the current stream or processing step. When the total is unknown, a short section moves back and forth. Hover for transfer details. You can cancel a job, hide its notification or retry a failed download. To restore hidden jobs, open **Settings → ⋯ → Show downloads**.
 
-Snatch requests the best source the provider can access. It keeps compatible streams, merges separate tracks and converts only what needs changing. It never enlarges the picture. Encoding can take time on large videos. A higher audio bitrate cannot restore detail missing from the source.
-
-For equivalent sources, Snatch prefers H.264 and AAC. When video conversion is necessary, it checks NVIDIA NVENC, AMD AMF and Intel Quick Sync with a short test encode. It falls back to software if the driver fails. The progress panel distinguishes merging from conversion and estimates time remaining when FFmpeg reports enough information.
-
-Three downloads can run at once. Extra jobs wait in order. Snatch retries transient network failures up to twice. Use the progress panel to switch between jobs, cancel a transfer or hide the panel. The tray menu brings active downloads back.
+<p align="center">
+  <img src="docs/images/progress.png" width="394" alt="Active download with speed, progress, cancel and hide controls">
+  <img src="docs/images/completion.png" width="394" alt="Completed file with a checkmark and a two-leaf sprout">
+</p>
 
 ## Install
 
 Use **Windows 10 or 11 x64**. The app includes the .NET runtime. No browser extension, Python installation or administrator account is required.
 
 1. Choose the **installer** for a Start menu shortcut and optional launch at sign-in. For a **portable** copy, extract the whole ZIP to a writable directory, keep `portable.flag` and open `Snatch.exe`.
-2. Allow about 1 GB of free space for setup, plus room for your media and temporary files. On first launch Snatch downloads and verifies roughly 210 MB of media tools from their publishers. Follow setup in **Settings → About Snatch**.
-3. Focus the loaded page and use the shortcut. If the address is unavailable, paste an HTTP or HTTPS link into the prompt. Saved files go to `%USERPROFILE%\Downloads\Snatch` by default.
+2. Allow about 1 GB of free space for setup, plus room for your media and temporary files. On first launch Snatch downloads and verifies roughly 210 MB of media tools from their publishers. Follow setup in **Settings → ⋯ → About Snatch**.
+3. Focus the loaded page and use the shortcut. Saved files go to `%USERPROFILE%\Downloads\Snatch` by default.
 
 The packages are **unsigned**. Download from [the official release](https://github.com/Kufo17/Snatch/releases/latest) and compare the hash with its `SHA256SUMS.txt` before opening a file. Run this in PowerShell in the folder containing your download, substituting the ZIP name for the portable build.
 
@@ -48,26 +48,30 @@ The packages are **unsigned**. Download from [the official release](https://gith
 Get-FileHash .\Snatch-Setup-x64.exe -Algorithm SHA256
 ```
 
-## Make it yours
+## Settings and tray
 
-<p align="center"><img src="docs/images/settings.png" width="818" alt="Snatch General settings on Windows showing the shortcut, startup, sound and language"></p>
+Left-click the tray icon to open Settings. Right-click it for **Open downloads**, **Settings** and **Quit Snatch**. Closing Settings leaves the shortcut active.
 
-Click the tray icon to open Settings. Closing the window keeps Snatch running. Right-click the icon to open your download folder, view active jobs or exit.
-
-- **General** lets you change the shortcut, toggle the chime and startup, or switch between English and Ukrainian. If another program owns your shortcut, choose a different combination.
-- **Downloads** lets you select a local folder or mapped drive. Snatch chooses the format automatically.
-- **File naming** supports `{title}`, `{author}`, `{source}`, `{date}`, `{id}` and `{index}`. Include at least one field. Changes save automatically when you pause typing or leave the page. An incomplete pattern keeps the last valid template in use. Existing files keep their names. Snatch adds a number to resolve conflicts.
-- **About Snatch** shows versions, app updates and media tool updates.
+- Click the keycaps to record a shortcut with Ctrl or Alt plus a letter, digit or F1–F11. Esc cancels recording. If the shortcut is in use, the existing one stays active.
+- Browse to a local folder or mapped drive. Pick **Original title**, **Author – Title**, **Date – Title** or **Custom**. The editor previews the filename and saves valid changes automatically. Incomplete edits leave the last valid template in use.
+- Templates support `{title}`, `{author}`, `{source}`, `{date}`, `{id}` and `{index}`. Existing files keep their names. Snatch adds a number for duplicates.
+- Choose English or Ukrainian, set startup at sign-in, or turn off all three sound effects. Motion follows Windows animation preferences.
 
 <details>
-<summary>See the Downloads panel and completion indicator</summary>
+<summary>Tray, custom filenames, errors and About</summary>
 
-<img src="docs/images/downloads.png" width="818" alt="Download folder and automatic media formats on the fallback glass surface">
-<img src="docs/images/completion.png" width="384" alt="Completed download">
+<p align="center">
+  <img src="docs/images/tray.png" width="264" alt="Tray menu">
+  <img src="docs/images/error.png" width="430" alt="A connection error with Retry">
+</p>
+<p align="center">
+  <img src="docs/images/naming.png" width="393" alt="Custom template and live preview">
+  <img src="docs/images/about.png" width="393" alt="About Snatch with program and media tool versions">
+</p>
+
+These screenshots show the Windows app with sample settings and notification data.
 
 </details>
-
-The interface uses Windows desktop blur where available. When transparency is unavailable, Snatch uses a solid background. Motion follows Windows animation preferences.
 
 ## Supported websites and browsers
 
@@ -77,11 +81,21 @@ Use a single post or video. Snatch skips live streams and limits broad gallery r
 
 Chrome and Edge have been tested on Windows 11. See [browser support and troubleshooting](docs/BROWSERS.md) for Firefox, Brave, Opera, Vivaldi and other browsers.
 
+### Media quality
+
+Choose **Image** on a video page to save the highest-resolution cover Snatch can identify and retrieve. This works with public YouTube videos and Shorts, Instagram Reels and video posts, TikTok, Vimeo, Facebook, X and other supported sites when the publisher exposes cover metadata. Snatch skips the video download and never substitutes a screenshot or a frame from the video. If no usable cover is available, it shows an error. On mixed posts, Image still selects the first photo and Carousel keeps the original order.
+
+Snatch requests the best source the provider can access. It keeps compatible streams, merges separate tracks and converts only what needs changing. It never enlarges the picture. Encoding can take time on large videos. A higher audio bitrate cannot restore detail missing from the source.
+
+For equivalent sources, Snatch prefers H.264 and AAC. When video conversion is necessary, it checks NVIDIA NVENC, AMD AMF and Intel Quick Sync with a short test encode. It falls back to software if the driver fails. The notification distinguishes merging from conversion and estimates time remaining when FFmpeg reports enough information.
+
+Transient network failures get up to two retries. A carousel keeps the order of the post. Click its completion notification to reveal the first file.
+
 **Format limits.** Animated image files are saved as still images. MP3 is stereo or mono. Compatibility encoding can reduce precision for HDR or 10-bit video. Odd video dimensions are preserved using H.264 4:4:4, which some older devices cannot play.
 
 ## Updates, privacy and removal
 
-At startup, Snatch checks [stable GitHub Releases](https://github.com/Kufo17/Snatch/releases) at most once a day under normal conditions. **Check for updates** refreshes the status manually. Review the notes and choose whether to download. Snatch checks the installer against its SHA-256 digest and waits for you to run it. Portable users can instead download the new ZIP, exit Snatch and replace the program files while keeping `Data`. **Update tools** manages the media utilities separately.
+At startup, Snatch checks [stable GitHub Releases](https://github.com/Kufo17/Snatch/releases) at most once a day under normal conditions. **Check for updates** refreshes the status manually. Review the notes and choose whether to download. Snatch checks the installer against its SHA-256 digest and waits for you to run it. Portable users can instead download the new ZIP, exit Snatch and replace the program files while keeping `Data`. **Settings → ⋯ → Update media tools** manages the media utilities separately.
 
 Settings, verified tools, the update cache and limited diagnostics stay in `%LOCALAPPDATA%\Snatch` or the portable `Data` folder. Snatch keeps no browsing or download history. Read [Security and privacy](SECURITY.md) for network access, clipboard handling and verification limits.
 
@@ -105,4 +119,8 @@ pwsh -NoProfile -File .\build\Release.ps1
 
 The script runs the tests, publishes for `win-x64`, verifies NSIS 3.13 and writes the packages, checksums and notes to `artifacts\`. A clean build needs internet access. A local SDK under `.tools\dotnet` takes precedence when present.
 
-[Testing](docs/TESTING.md) · [Architecture](ARCHITECTURE.md) · [Contributing](CONTRIBUTING.md) · [Changelog](CHANGELOG.md) · [MIT license](LICENSE) · [Third-party notices](THIRD_PARTY_NOTICES.md)
+## License and acknowledgements
+
+Snatch is available under the [MIT license](LICENSE). Thanks to the contributors to yt-dlp, yt-dlp-ejs, gallery-dl, FFmpeg, FFprobe, Deno, .NET, WPF, Windows Forms and NSIS. See [third-party notices](THIRD_PARTY_NOTICES.md) for versions, sources and licenses.
+
+[Testing](docs/TESTING.md) · [Architecture](ARCHITECTURE.md) · [Contributing](CONTRIBUTING.md) · [Changelog](CHANGELOG.md)

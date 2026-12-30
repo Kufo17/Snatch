@@ -133,7 +133,7 @@ try {
     $docs = New-Item -ItemType Directory -Path (Join-Path $stage 'docs')
     Copy-Item -LiteralPath 'docs\BROWSERS.md', 'docs\TESTING.md', 'docs\PERFORMANCE.md' -Destination $docs.FullName
     $images = New-Item -ItemType Directory -Path (Join-Path $docs.FullName 'images')
-    foreach ($name in 'icon', 'settings', 'menu', 'progress', 'completion', 'downloads') {
+    foreach ($name in 'icon', 'settings', 'menu', 'progress', 'completion', 'tray', 'naming', 'about', 'error') {
         Copy-Item -LiteralPath "docs\images\$name.png" -Destination $images.FullName
     }
     $fixture = New-Item -ItemType Directory -Path (Join-Path $stage 'tests\FixtureServer') -Force

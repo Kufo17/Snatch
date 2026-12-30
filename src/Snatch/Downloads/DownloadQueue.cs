@@ -110,6 +110,13 @@ public sealed class DownloadQueue : IAsyncDisposable
     {
         var request = job.Request;
         var token = job.Stop.Token;
+        string? name = null, saved = null;
+        void Report(JobUpdate update)
+        {
+            name = update.FileName ?? name;
+            saved = update.SavedPath ?? saved;
+            Changed?.Invoke(update with { FileName = name });
+        }
         try
         {
             for (int attempt = 0; ; attempt++)
@@ -117,7 +124,7 @@ public sealed class DownloadQueue : IAsyncDisposable
                 token.ThrowIfCancellationRequested();
                 try
                 {
-                    await _execute(request, update => Changed?.Invoke(update), token);
+                    await _execute(request, Report, token);
                     break;
                 }
                 catch (Exception ex) when (attempt < MaxRetries && !token.IsCancellationRequested
@@ -129,7 +136,7 @@ public sealed class DownloadQueue : IAsyncDisposable
                     await _delay(TimeSpan.FromSeconds(Math.Min(60, seconds << attempt)), token);
                 }
             }
-            Changed?.Invoke(request.Status(JobStage.Completed));
+            Report(request.Status(JobStage.Completed) with { SavedPath = saved });
         }
         catch (Exception ex)
         {

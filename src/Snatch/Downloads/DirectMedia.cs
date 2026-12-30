@@ -34,7 +34,7 @@ internal static partial class DirectMedia
         for (int redirects = 0; redirects <= 5; redirects++)
         {
             using var request = new HttpRequestMessage(HttpMethod.Get, source);
-            request.Headers.UserAgent.ParseAdd("Snatch/1.0");
+            request.Headers.UserAgent.ParseAdd("Snatch/" + Updates.AppUpdater.CurrentVersion);
             var response = await Http.SendAsync(request, HttpCompletionOption.ResponseHeadersRead, token);
             if (response.StatusCode == HttpStatusCode.OK) return response;
             response.Dispose();
@@ -174,6 +174,9 @@ internal static partial class DirectMedia
         var path = Path.Combine(transfer.Directory, stem + extension);
         await using var file = new FileStream(path, FileMode.CreateNew, FileAccess.Write, FileShare.None,
             buffer.Length, FileOptions.Asynchronous | FileOptions.SequentialScan);
+        transfer.Report(transfer.Job.Status(JobStage.Downloading) with {
+            FileName = transfer.Job.Name(item.Info,transfer.Source,index)
+        });
         long bytes = 0, last = 0;
         while (read > 0)
         {

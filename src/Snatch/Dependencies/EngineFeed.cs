@@ -52,7 +52,7 @@ internal sealed class EngineFeed(HttpClient client)
             ConnectTimeout = TimeSpan.FromSeconds(15),
             PooledConnectionLifetime = TimeSpan.FromMinutes(5)
         }) { Timeout = Timeout.InfiniteTimeSpan };
-        http.DefaultRequestHeaders.UserAgent.ParseAdd("Snatch/1.0");
+        http.DefaultRequestHeaders.UserAgent.ParseAdd("Snatch/" + Updates.AppUpdater.CurrentVersion);
         return http;
     }
 

@@ -2,12 +2,16 @@ using System;
 using System.Diagnostics;
 using System.IO;
 using System.Linq;
+using System.Threading;
 using System.Threading.Tasks;
+using System.Windows.Automation.Peers;
+using System.Windows.Automation.Provider;
 using System.Windows.Input;
 using Snatch.Configuration;
 using Snatch.Downloads;
 using Snatch.Localization;
 using Snatch.SystemIntegration;
+using Snatch.UI;
 
 namespace Snatch.Tests;
 
@@ -29,6 +33,8 @@ internal static class Program
             ("Stable application releases and installer integrity", UpdateTests.Run),
             ("Versioned configuration, recovery and shortcuts", () => Sync(Settings)),
             ("Work areas at mixed DPI and negative screen origins", () => Sync(Placement)),
+            ("Birch naming presets and notification stacks", () => Sync(Birch)),
+            ("Accessible switch persistence and rollback", SwitchAutomation),
             ("Localization and sound resources", () => Sync(Resources))
         ];
         int failed = 0;
@@ -104,7 +110,7 @@ internal static class Program
         foreach (double scale in new[] { 1,1.25,1.5,1.75,2,2.5 })
         foreach (int x in new[] { 0,area.Width/2,area.Width-1 })
         foreach (int y in new[] { 0,area.Height/2,area.Height-1,area.Height+35 })
-        foreach (var (w,h,tray) in new[] { (292,228,false),(384,82,false),(319,299,true),(422,156,false) })
+        foreach (var (w,h,tray) in new[] { (320,284,false),(496,112,false),(326,176,true),(482,200,false) })
         {
             var anchor = new Anchor(area.X+x,area.Y+y,area,scale);
             var box = anchor.Place(w,h,tray);
@@ -114,6 +120,59 @@ internal static class Program
         }
     }
 
+    private static void Birch()
+    {
+        var names = SettingsWindow.Templates.Select(t =>
+            FileNaming.Render(t,new("Spring","Alex","42"),"example.org",1,false)).ToArray();
+        Assert(names.SequenceEqual(new[] {"Spring","Alex – Spring",$"{DateTime.Today:yyyy-MM-dd} – Spring"}),
+            "Preset filenames");
+        foreach (var area in new[] { new Bounds(-1920,-30,1920,1040), new(50,0,1270,720), new(0,0,320,210) })
+        foreach (double scale in new[] { 1,1.25,1.5,2 })
+        {
+            var anchor = new Anchor(0,0,area,scale);
+            int bottom = area.Y + area.Height;
+            int slots = 0;
+            while (anchor.Notification(slots) is { } box)
+            {
+                Assert(box.Y >= area.Y && box.Y + box.Height <= bottom && box.X >= area.X &&
+                    box.X + box.Width == area.X + area.Width, "Work area and stack overlap");
+                bottom = box.Y;
+                slots++;
+            }
+            Assert(slots >= 1 && bottom - area.Y < Math.Ceiling(112 * scale), "Defer overflow");
+        }
+    }
+
+    private static Task SwitchAutomation()
+    {
+        var result = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var thread = new Thread(() =>
+        {
+            try
+            {
+                bool saved = true;
+                int calls = 0;
+                var box = SettingsWindow.Switch(true, value =>
+                {
+                    calls++;
+                    if (value) return false;
+                    saved = value;
+                    return true;
+                });
+                var toggle = (IToggleProvider)new CheckBoxAutomationPeer(box);
+                toggle.Toggle();
+                Assert(!saved && box.IsChecked == false && calls == 1, "Automation must save once");
+                toggle.Toggle();
+                Assert(box.IsChecked == false && calls == 2, "Rollback must not save again");
+                result.SetResult();
+            }
+            catch (Exception ex) { result.SetException(ex); }
+        }) { IsBackground = true };
+        thread.SetApartmentState(ApartmentState.STA);
+        thread.Start();
+        return result.Task;
+    }
+
     private static void Resources()
     {
         var en = Strings.Read("en");
@@ -121,7 +180,16 @@ internal static class Program
         Assert(en.Keys.Order().SequenceEqual(uk.Keys.Order()) && uk.Values.All(s => s.Length > 0), "Missing translations");
         foreach (var key in Enum.GetNames<JobStage>().Concat(Enum.GetNames<MediaKind>()).Concat(Enum.GetNames<DownloadError>()))
             Assert(en.ContainsKey(key),key);
-        using var sound = typeof(App).Assembly.GetManifestResourceStream("Snatch.Assets.Complete.wav");
-        Assert(sound is {Length: >1000 and <90000}, "Missing completion sound");
+        foreach (var cue in new[] { "Complete","Select","Error","Chime" })
+        {
+            using var sound = typeof(App).Assembly.GetManifestResourceStream($"Snatch.Assets.{cue}.wav");
+            Assert(sound is { Length: >1000 and <90000 }, "Missing sound " + cue);
+        }
+        using var resources = typeof(App).Assembly.GetManifestResourceStream("Snatch.g.resources");
+        using var reader = new System.Resources.ResourceReader(resources!);
+        var names = reader.Cast<System.Collections.DictionaryEntry>().Select(pair => (string)pair.Key).ToHashSet();
+        foreach (var asset in new[] { "birch","northwest","northeast","southwest","southeast",
+            "bank","budstem","budleft","budright","tray","trail","snatch" })
+            Assert(names.Contains($"assets/{asset}.png"),"Missing " + asset);
     }
 }

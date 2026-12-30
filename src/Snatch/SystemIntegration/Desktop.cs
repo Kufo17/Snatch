@@ -2,14 +2,22 @@ using System;
 using System.Runtime.InteropServices;
 using System.Windows;
 using System.Windows.Interop;
-using System.Windows.Media;
-using Microsoft.Win32;
 
 namespace Snatch.SystemIntegration;
 
 internal readonly record struct Bounds(int X, int Y, int Width, int Height);
 internal readonly record struct Anchor(int X, int Y, Bounds Area, double Scale)
 {
+    internal const int CardWidth = 456, CardHeight = 72, OuterMargin = 20;
+    public Bounds? Notification(int index)
+    {
+        int width = Math.Min(Area.Width,(int)Math.Ceiling((CardWidth + OuterMargin*2) * Scale));
+        int height = (int)Math.Ceiling((CardHeight + OuterMargin*2) * Scale);
+        int y = Area.Y + Area.Height - (index + 1) * height;
+        if (y < Area.Y && index > 0) return null;
+        return new(Area.X + Area.Width - width, Math.Max(y,Area.Y), width, Math.Min(height,Area.Height));
+    }
+
     public Bounds Place(double width, double height, bool above = false)
     {
         int w = Math.Min(Area.Width, (int)Math.Ceiling(width * Scale));
@@ -37,6 +45,24 @@ internal static class Desktop
     internal static Anchor Cursor()
     {
         GetCursorPos(out var p);
+        return At(p);
+    }
+
+    internal static void Fit(Window window, double width, double height)
+    {
+        var origin = window.PointToScreen(new Point());
+        var anchor = At(new PointPx { X = (int)origin.X + (int)(window.ActualWidth/2),
+            Y = (int)origin.Y + (int)(window.ActualHeight/2) });
+        var work = anchor.Area;
+        window.MaxHeight = work.Height / anchor.Scale;
+        double x = Math.Clamp(origin.X,work.X,Math.Max(work.X,work.X+work.Width-width*anchor.Scale));
+        double y = Math.Clamp(origin.Y,work.Y,Math.Max(work.Y,work.Y+work.Height-height*anchor.Scale));
+        window.Left += (x-origin.X)/anchor.Scale;
+        window.Top += (y-origin.Y)/anchor.Scale;
+    }
+
+    private static Anchor At(PointPx p)
+    {
         var monitor = MonitorFromPoint(p, 2);
         var info = new MonitorInfo { Size = Marshal.SizeOf<MonitorInfo>() };
         if (!GetMonitorInfo(monitor, ref info))
@@ -54,38 +80,21 @@ internal static class Desktop
 
     internal static void Activate(Window window) => SetForegroundWindow(new WindowInteropHelper(window).Handle);
 
-    internal static void Backdrop(Window window, bool passive)
+    internal static void ConfigureWindow(Window window, bool passive, Thickness margin)
     {
         var h = new WindowInteropHelper(window).Handle;
-        if (passive)
+        if (passive) SetWindowLong(h, -20, GetWindowLong(h, -20) | 0x08000000 | 0x80);
+        // Layered windows pass fully clear pixels through automatically. Ignore the tinted shadow, too.
+        HwndSource.FromHwnd(h)!.AddHook((IntPtr hwnd, int msg, IntPtr wp, IntPtr lp, ref bool handled) =>
         {
-            // WS_EX_NOACTIVATE keeps mouse interactions in the HUD from taking the foreground.
-            SetWindowLong(h, -20, GetWindowLong(h, -20) | 0x08000000 | 0x80);
-        }
-        if (!OperatingSystem.IsWindowsVersionAtLeast(10,0,22000)) return;
-        // Keep an ordinary, non-layered HWND. DWM owns the blur, outer shadow and
-        // system corner clip. WPF draws the inner optical edge instead of a flat OS line.
-        const int ImmersiveDarkMode = 20, CornerPreference = 33, BorderColor = 34, SystemBackdropType = 38;
-        int dark = 1, round = 2, edge = unchecked((int)0xFFFFFFFE); // DWMWA_COLOR_NONE
-        DwmSetWindowAttribute(h, ImmersiveDarkMode, ref dark, 4);
-        DwmSetWindowAttribute(h, CornerPreference, ref round, 4);
-        DwmSetWindowAttribute(h, BorderColor, ref edge, 4);
-        if (!OperatingSystem.IsWindowsVersionAtLeast(10,0,22621) || SystemParameters.HighContrast) return;
-        try
-        {
-            if (Registry.GetValue(@"HKEY_CURRENT_USER\Software\Microsoft\Windows\CurrentVersion\Themes\Personalize",
-                "EnableTransparency", 1) is 0) return;
-            int acrylic = 3; // DWMSBT_TRANSIENTWINDOW (Desktop Acrylic on Windows 11)
-            var margins = new Margins { Left = -1, Right = -1, Bottom = -1, Top = -1 };
-            if (DwmExtendFrameIntoClientArea(h, ref margins) != 0 ||
-                DwmSetWindowAttribute(h, SystemBackdropType, ref acrylic, 4) != 0) return;
-            HwndSource.FromHwnd(h)!.CompositionTarget!.BackgroundColor = Colors.Transparent;
-            window.Background = Brushes.Transparent;
-        }
-        catch (Exception e) when (e is UnauthorizedAccessException or System.Security.SecurityException) { }
+            if (msg != 0x84) return IntPtr.Zero;
+            var p = window.PointFromScreen(new Point((short)lp.ToInt64(), (short)(lp.ToInt64() >> 16)));
+            handled = p.X < margin.Left || p.Y < margin.Top ||
+                p.X >= window.ActualWidth - margin.Right || p.Y >= window.ActualHeight - margin.Bottom;
+            return handled ? new IntPtr(-1) : IntPtr.Zero;
+        });
     }
 
-    [StructLayout(LayoutKind.Sequential)] private struct Margins { public int Left, Right, Top, Bottom; }
     [DllImport("user32")] private static extern bool GetCursorPos(out PointPx point);
     [DllImport("user32")] private static extern IntPtr MonitorFromPoint(PointPx point, uint flags);
     [DllImport("user32", CharSet = CharSet.Unicode)] private static extern bool GetMonitorInfo(IntPtr monitor, ref MonitorInfo info);
@@ -94,6 +103,4 @@ internal static class Desktop
     [DllImport("user32")] private static extern bool SetForegroundWindow(IntPtr h);
     [DllImport("user32")] private static extern int GetWindowLong(IntPtr h, int index);
     [DllImport("user32")] private static extern int SetWindowLong(IntPtr h, int index, int value);
-    [DllImport("dwmapi")] private static extern int DwmSetWindowAttribute(IntPtr h, int attribute, ref int value, int size);
-    [DllImport("dwmapi")] private static extern int DwmExtendFrameIntoClientArea(IntPtr h, ref Margins margins);
 }

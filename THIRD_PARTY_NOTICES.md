@@ -9,7 +9,7 @@ Snatch's MIT license covers the project's original source and assets. The packag
 
 ## Separate executables acquired from upstream
 
-The installer and portable ZIP omit the following binaries. Snatch downloads them directly to the user's engine directory and starts them as separate processes. The table lists the initial versions. Settings → About reports installed versions after updates.
+The installer and portable ZIP omit the following binaries. Snatch downloads them directly to the user's engine directory and starts them as separate processes. The table lists the initial versions. Settings → ⋯ → About reports installed versions after updates.
 
 | Component | Bootstrap version | Terms and source |
 | --- | --- | --- |

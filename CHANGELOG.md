@@ -1,5 +1,12 @@
 # Changelog
 
+## [2.0.0 — Birch](https://github.com/Kufo17/Snatch/releases/tag/v2.0.0) · 2026-12-30
+
+- Redesigned the Windows app with pale birch, moss, olive controls, motion preferences and a new multi-resolution icon.
+- Added arrow-key selection, compact tray actions and single-page settings with filename presets and live previews.
+- Stacked download notifications show real progress and reveal the saved file in Explorer. Hover pauses dismissal.
+- Added local selection, completion and error sounds under one switch. Kept the existing settings schema and media conversion policies.
+
 ## [1.1.0](https://github.com/Kufo17/Snatch/releases/tag/v1.1.0) · 2026-12-20
 
 - Use **Image** to save the best available cover on public video pages. Snatch reads metadata and checks the image without downloading the video. Photo and carousel selection stay the same.

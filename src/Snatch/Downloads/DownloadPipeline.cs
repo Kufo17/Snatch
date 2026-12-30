@@ -62,7 +62,7 @@ internal sealed class DownloadPipeline(DependencyManager manager, Action<Pipelin
             var ready = new List<OutputFile>(outputs.Count);
             foreach (var output in outputs)
             {
-                report(job.Status(JobStage.Probing));
+                report(job.Status(JobStage.Probing) with { FileName = job.Name(output.Info, source, ready.Count + 1) });
                 ready.Add(await MediaNormalizer.PrepareAsync(transfer, output, ready.Count + 1, token));
             }
 
@@ -79,6 +79,9 @@ internal sealed class DownloadPipeline(DependencyManager manager, Action<Pipelin
             }
             if (written.Any(path => !File.Exists(path)))
                 throw new DownloadFailure(DownloadError.Destination);
+            report(job.Status(JobStage.Finalizing) with {
+                FileName = Path.GetFileName(written[0]), SavedPath = written[0]
+            });
         }
         finally
         {

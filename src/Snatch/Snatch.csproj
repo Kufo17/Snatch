@@ -12,7 +12,7 @@
   <ItemGroup>
     <InternalsVisibleTo Include="Snatch.Tests" />
     <AssemblyMetadata Include="RepositoryUrl" Value="$(RepositoryUrl)" Condition="'$(RepositoryUrl)' != ''" />
-    <Resource Include="Assets\Snatch.ico;Assets\Snatch.png" />
-    <EmbeddedResource Include="Assets\Complete.wav;Localization\*.json" WithCulture="false" />
+    <Resource Include="Assets\Snatch.ico;Assets\*.png" />
+    <EmbeddedResource Include="Assets\*.wav;Localization\*.json" WithCulture="false" />
   </ItemGroup>
 </Project>

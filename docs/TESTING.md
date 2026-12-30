@@ -24,7 +24,9 @@ The runner prints a result for each suite and exits with a nonzero code on failu
 | Application updates | Semantic version ordering, stable releases, cooldown, rate limits, malformed responses, redirects, checksums and tamper detection |
 | Settings | Migration from versions 1 and 2, default and custom shortcuts, folder preservation, persistence and recovery |
 | Placement | Monitor work areas, mixed DPI, negative coordinates and taskbar edges |
-| Resources | English and Ukrainian translation keys, media and error labels and embedded sound |
+| Birch | Filename presets, collision-safe completion paths, non-overlapping notification stacks and overflow |
+| Accessibility | Windows UI Automation saves switch changes and restores the previous value on failure |
+| Resources | English and Ukrainian translation keys, media and error labels, embedded audio and textures |
 
 ## Media checks
 
@@ -62,7 +64,7 @@ An Instagram photograph returned HTTP 401 through gallery-dl. The other availabl
 ## Desktop workflow
 
 1. Start the [local fixture](../tests/FixtureServer/README.md) in a separate terminal. Leave the server running.
-2. Launch one copy of Snatch. Allow tool setup to finish, use **Ctrl + Alt + Shift + D**, and choose a dedicated folder under **Settings → Downloads**. The script checks the destination without changing it.
+2. Launch one copy of Snatch. Allow tool setup to finish, use **Ctrl + Alt + Shift + D**, and choose a dedicated folder under **Settings → Save to**. The script checks the destination without changing it.
 3. In PowerShell 7 x64, set `$destination` to that folder and run each test separately. Keep the keyboard and mouse idle. Close any first-run browser dialog before retrying an interrupted check.
 
 ```powershell
@@ -74,9 +76,9 @@ $post = 'http://127.0.0.1:47329/post'
 .\tests\Workflow.ps1 -Browser Chrome -Media Carousel -Url $post -ExpectedFolder $destination -InvokeButton
 ```
 
-The script uses an isolated Chrome or Edge profile and a loopback URL. It checks the foreground process before sending input, verifies the four menu buttons and uses a number key or the `-InvokeButton` UI Automation action. It checks that progress stays out of the foreground, watches for completion and looks for new nonempty output. Screenshots of Snatch windows go to `.tools\workflow`. Inspect the saved files against the fixture results above.
+The script uses an isolated Chrome or Edge profile and a loopback URL. It checks the foreground process before sending input, verifies the four menu buttons and uses a number key, `-ArrowKeys` with Enter or the `-InvokeButton` UI Automation action. It checks that progress stays out of the foreground, watches for completion and looks for new nonempty output. Screenshots of Snatch windows go to `.tools\workflow`. Inspect the saved files against the fixture results above.
 
-To check the chime, enable sound in General, run the first two lines below, then complete a short download within 30 seconds. Read the peak using the last line. A positive result indicates audio in Snatch’s Windows output session. Repeat with sound disabled and expect zero. Listening separately helps assess volume and character.
+To check sound effects, enable them in Settings, run the first two lines below, then complete a short download within 30 seconds. Read the peak using the last line. A positive result indicates audio in Snatch’s Windows output session. Repeat with sound disabled and expect zero. Listening separately helps assess volume and character.
 
 ```powershell
 . .\tests\AudioMeter.ps1
@@ -87,6 +89,6 @@ $meter.GetAwaiter().GetResult()
 ## Release checks
 
 - In a disposable Windows account, install the x64 package, verify the Start menu entry and startup choice, then sign out and back in. Launch twice and check that only one tray icon remains. Exit and uninstall. Confirm that the startup entry is gone and downloaded media remains.
-- Open **Settings → About Snatch → Check for updates**. Compare the installed version with the latest published stable tag. An older build should show release notes and a download button. Confirm that **Run installer** appears only after verification and requires an explicit click. **Update tools** handles media dependencies separately.
+- Open **Settings → ⋯ → About Snatch → Check for updates**. Compare the installed version with the latest published stable tag. An older build should show release notes and a download button. Confirm that **Run installer** appears only after verification and requires an explicit click. **Update media tools** handles media dependencies separately.
 - Inspect menu, progress, error and settings windows over light and dark backgrounds. Try disabled transparency, reduced motion, high contrast and different monitor scales. Cancel a slow transfer and confirm that no partial output is published.
 - Review [browser coverage](BROWSERS.md) before claiming compatibility. A generic fixture cannot establish support for a particular social platform. The repository’s `.github/workflows/windows.yml` defines packaging and installation checks for a disposable runner. Check the run for the exact release commit before reporting hosted CI results.

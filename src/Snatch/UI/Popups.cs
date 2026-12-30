@@ -10,51 +10,142 @@ using static Snatch.Localization.Strings;
 
 namespace Snatch.UI;
 
-internal sealed class MediaMenu : GlassWindow
+internal abstract class ChoiceMenu : BirchWindow
 {
-    public MediaMenu(Action<MediaKind> select) : base(292, 228)
+    private readonly Button[] _buttons;
+    private readonly Border _highlight;
+    private readonly Border[] _lines;
+    private readonly TranslateTransform _slide = new();
+    private readonly int _row;
+    private int _current = -1;
+
+    protected ChoiceMenu(int width, int row, int padding, string[] keys, string[] icons,
+        bool numbers = false) : base(width, row * keys.Length + padding * 2)
     {
-        Title = "Snatch";
-        StackPanel list = new() { Margin = new(10,9,10,9) };
-        Shell.Child = list;
-        void Choose(MediaKind kind) { Close(); select(kind); }
-        foreach (var kind in Enum.GetValues<MediaKind>())
+        _row = row;
+        _buttons = new Button[keys.Length];
+        _lines = new Border[keys.Length - 1];
+        var list = new Grid { Margin = new(8,padding-1,8,0), VerticalAlignment = VerticalAlignment.Top };
+        _highlight = new Border { CornerRadius = new(10), Background = Ink("Highlight"),
+            Height = row - 2, VerticalAlignment = VerticalAlignment.Top, Margin = new(0,1,0,0),
+            RenderTransform = _slide, Opacity = 0, IsHitTestVisible = false };
+        list.Children.Add(_highlight);
+        var items = new StackPanel();
+        for (int i = 0; i < keys.Length; i++)
         {
-            string id = kind.ToString();
-            string number = ((int)kind + 1).ToString();
-            var row = new DockPanel();
-            var picture = new Border { Width = 38, Height = 38, CornerRadius = new(13), Background = Ink("Panel"),
-                BorderBrush = Ink("Rim"), BorderThickness = new(1), Child = Glyph(id, 22), Margin = new(0,0,15,0) };
-            var hint = new Border { Width = 31, Height = 27, CornerRadius = new(9), Background = Ink("Track"),
-                BorderBrush = Ink("Rim"), BorderThickness = new(1), Child = Label(number, 14, "Muted",true) };
-            ((TextBlock)hint.Child).TextAlignment = TextAlignment.Center;
-            DockPanel.SetDock(hint,Dock.Right);
-            row.Children.Add(hint); row.Children.Add(picture); row.Children.Add(Label(T(id),16.5,"Text",true));
-            var b = ButtonFor(row, () => Choose(kind), T(id), true);
-            b.Height = 51; b.Padding = new(7,0,11,0); b.Margin = new(0,0,0,1);
-            b.HorizontalContentAlignment = HorizontalAlignment.Stretch;
-            AutomationProperties.SetAcceleratorKey(b, number);
-            list.Children.Add(b);
+            int slot = i;
+            var line = new DockPanel();
+            string label = T(keys[i]);
+            if (numbers)
+            {
+                var cap = Cap((i + 1).ToString(), 29);
+                DockPanel.SetDock(cap, Dock.Right);
+                line.Children.Add(cap);
+            }
+            var glyph = Glyph(icons[i], numbers ? 27 : 23);
+            glyph.Margin = new(0,0,numbers ? 18 : 16,0);
+            line.Children.Add(glyph);
+            line.Children.Add(Label(label, numbers ? 18 : 16));
+            var button = ButtonFor(line, () => Pick(slot), label, true);
+            button.HorizontalContentAlignment = HorizontalAlignment.Stretch;
+            button.Padding = new(numbers ? 19 : 16,0,numbers ? 12 : 9,0);
+            button.Height = row;
+            button.MouseEnter += (_,_) => Highlight(slot);
+            button.GotKeyboardFocus += (_,_) => Highlight(slot);
+            if (numbers) AutomationProperties.SetAcceleratorKey(button, (i + 1).ToString());
+            _buttons[i] = button;
+            items.Children.Add(button);
+            if (i == 0) continue;
+            var divider = Separator(new(9,row*i-.5,9,0));
+            divider.VerticalAlignment = VerticalAlignment.Top;
+            _lines[i - 1] = divider;
+            list.Children.Add(divider);
         }
+        list.Children.Add(items);
+        Shell.Child = list;
+        if (numbers) Highlight(0);
+        KeyboardNavigation.SetTabNavigation(this, KeyboardNavigationMode.Cycle);
         PreviewKeyDown += (_,e) =>
         {
-            int slot = e.Key switch
+            int index = e.Key switch
             {
-                >= Key.D1 and <= Key.D4 => e.Key - Key.D1,
-                >= Key.NumPad1 and <= Key.NumPad4 => e.Key - Key.NumPad1,
+                >= Key.D1 and <= Key.D4 when numbers => e.Key - Key.D1,
+                >= Key.NumPad1 and <= Key.NumPad4 when numbers => e.Key - Key.NumPad1,
+                Key.Enter or Key.Space => Math.Max(_current,0),
                 _ => -1
             };
-            if (slot >= 0) { e.Handled = true; Choose((MediaKind)slot); }
+            if (index >= 0) { e.Handled = true; if (!e.IsRepeat) Pick(index); }
+            else if (e.Key is Key.Up or Key.Down or Key.Home or Key.End)
+            {
+                e.Handled = true;
+                int next = e.Key switch
+                {
+                    Key.Home => 0, Key.End => keys.Length - 1,
+                    Key.Up => (Math.Max(_current,0) + keys.Length - 1) % keys.Length,
+                    _ => (_current + 1) % keys.Length
+                };
+                _buttons[next].Focus();
+                Highlight(next);
+            }
         };
+
+        void Pick(int index)
+        {
+            if (Leaving) return;
+            Dismiss();
+            Choose(index);
+        }
+    }
+
+    protected abstract void Choose(int index);
+
+    private void Highlight(int index)
+    {
+        if (index == _current) return;
+        double y = _slide.Y;
+        _slide.Y = index * _row;
+        _slide.BeginAnimation(TranslateTransform.YProperty,
+            Animate && _current >= 0 ? Motion.Ease(y, index * _row, Motion.Hover) : null);
+        _highlight.Opacity = 1;
+        for (int i=0; i<_lines.Length; i++)
+            _lines[i].Opacity = i == index || i == index-1 ? 0 : 1;
+        _current = index;
     }
 }
 
-internal sealed class LinkPrompt : GlassWindow
+internal sealed class MediaMenu : ChoiceMenu
 {
-    public LinkPrompt(string message, Action<string> accept) : base(422, 156)
+    private static readonly string[] Kinds = Enum.GetNames<MediaKind>();
+    public event Action<MediaKind>? Selected;
+    protected override void Choose(int index) => Selected?.Invoke((MediaKind)index);
+
+    public MediaMenu() : base(280,51,20,Kinds,Kinds,true)
     {
-        var stack = new StackPanel { Margin = new(16,14,16,10) };
-        var title = Label(T(message),14,"Text",true);
+        Plant("NorthEast", 100, 81, 8, 9, right:true);
+        Plant("SouthWest", 66, 60, 10, 12, bottom:true);
+    }
+}
+
+internal sealed class TrayMenu : ChoiceMenu
+{
+    private readonly Action<string> _select;
+    private static readonly string[] Actions = ["OpenFolder","Settings","Exit"];
+    protected override void Choose(int index) => _select(Actions[index]);
+
+    public TrayMenu(Action<string> select) : base(T("OpenFolder").Length > 16 ? 286 : 240,42,5,
+        Actions, ["OpenFolder","General","Exit"])
+    {
+        _select = select;
+        Plant("Tray", 56, 52, 10, 10);
+    }
+}
+
+internal sealed class LinkPrompt : BirchWindow
+{
+    public LinkPrompt(string message, Action<string> accept) : base(442, 160)
+    {
+        var stack = new StackPanel { Margin = new(24,20,24,12) };
+        var title = Label(T(message),16,"Text",true);
         title.TextWrapping = TextWrapping.Wrap;
         var input = new TextBox { MaxLength = 8192, Margin = new(0,12,0,12) };
         AutomationProperties.SetName(input,T("Link"));
@@ -66,47 +157,40 @@ internal sealed class LinkPrompt : GlassWindow
                 AutomationProperties.SetHelpText(input, title.Text);
                 input.Focus(); return;
             }
-            Close();
+            if (Leaving) return;
+            Dismiss();
             accept(url);
         }
         var buttons = new StackPanel { Orientation = Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Right };
-        buttons.Children.Add(ButtonFor(T("Cancel"), Close, flat:true));
+        buttons.Children.Add(ButtonFor(T("Cancel"), Dismiss, flat:true));
         var next = ButtonFor(T("Continue"),Submit);
         next.Background = Ink("Action"); next.BorderBrush = Ink("AccentRim");
         next.Margin = new(8,0,0,0); next.IsDefault = true;
         buttons.Children.Add(next);
         stack.Children.Add(title); stack.Children.Add(input); stack.Children.Add(buttons);
         Shell.Child = stack;
+        Plant("Tray", 53, 46, 12, 12);
         Loaded += (_,_) => input.Focus();
     }
 }
 
-internal sealed class TrayMenu : GlassWindow
+
+internal sealed class ExitPrompt : BirchWindow
 {
-    public TrayMenu(Action<string> select, int active) : base(319, active > 0 ? 299 : 255)
+    public ExitPrompt() : base(414, 136, dialog:true)
     {
-        var stack = new StackPanel { Margin = new(9,6,9,5) };
-        var header = new StackPanel { Orientation = Orientation.Horizontal, Height = 39, Margin = new(10,0,0,0) };
-        header.Children.Add(Mark(25)); header.Children.Add(Label("Snatch",16,"Text",true));
-        stack.Children.Add(header);
-        void Line() => stack.Children.Add(new Border { Height = 1, Background = Ink("Line"), Margin = new(7,4,7,4) });
-        void Item(string key, string icon, string title)
-        {
-            var row = new StackPanel { Orientation = Orientation.Horizontal };
-            var glyph = Glyph(icon,20,"Muted"); glyph.Margin = new(0,0,15,0);
-            row.Children.Add(glyph); row.Children.Add(Label(title,14.5));
-            var b = ButtonFor(row, () => { Close(); select(key); }, title, true);
-            b.HorizontalContentAlignment = HorizontalAlignment.Left; b.Height = 44;
-            stack.Children.Add(b);
-        }
-        Line();
-        if (active > 0) Item("Active","Downloads",$"{T("Show")}  ({active})");
-        Item("General","General",T("Settings") + "…");
-        Item("OpenFolder","OpenFolder",T("OpenFolder"));
-        Line();
-        Item("About","About",T("About"));
-        Line();
-        Item("Exit","Exit",T("Exit"));
-        Shell.Child = stack;
+        WindowStartupLocation = WindowStartupLocation.CenterScreen;
+        var text = Label(T("ExitPrompt"), 16, strong:true);
+        text.TextWrapping = TextWrapping.Wrap;
+        var cancel = ButtonFor(T("Cancel"), () => DialogResult = false);
+        cancel.IsCancel = true;
+        var quit = ButtonFor(T("Exit"), () => DialogResult = true);
+        quit.Margin = new(10,0,0,0);
+        Shell.Child = new StackPanel { Margin = new(28,25,22,12), Children = {
+            text, new StackPanel { Margin = new(0,16,0,0), Orientation = Orientation.Horizontal,
+                HorizontalAlignment = HorizontalAlignment.Right, Children = { cancel,quit } }
+        }};
+        Plant("Tray", 54, 46, 11, 11);
+        Loaded += (_,_) => cancel.Focus();
     }
 }

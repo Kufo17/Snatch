@@ -40,9 +40,11 @@ The optional pipeline observer aggregates elapsed time by phase in memory withou
 
 ## Windows UI
 
-`Desktop` places popups in physical pixels inside the monitor work area using per-monitor DPI. One non-activating progress window stays at the original location. Users can cycle jobs, cancel a transfer or hide the window. Separate streams and processing stages can restart the percentage. Unknown totals use an indeterminate ring. A verified save triggers the optional embedded chime.
+`Desktop` places the selector and tray menu in the monitor work area using physical pixels and per-monitor DPI. Each download gets a non-activating notification anchored to the work area where it started. Additional cards wait if the stack is full. Active jobs can be hidden or cancelled. Settings → ⋯ → Show downloads restores hidden transfers.
 
-`GlassWindow` requests [Desktop Acrylic](https://learn.microsoft.com/en-us/windows/win32/api/dwmapi/ne-dwmapi-dwm_systembackdrop_type) from Windows when available and uses an opaque fallback otherwise. `GlassSurface` draws tinted layers and highlights from local pointer events. `GlassMotion` runs short control transitions when system animation preferences permit them. High contrast uses system colors. English and Ukrainian strings come from embedded JSON resources.
+Progress uses the reported percentage for each stream or processing stage. An unknown total uses a moving segment, stationary with reduced motion. Optional provider metadata supplies the title. After verification the queue passes the first actual published path to the completion card for Explorer. Paths stay in memory. Hover pauses the dismissal timer.
+
+`BirchWindow` uses a transparent WPF window, a rounded birch surface and a separate decoration layer. Decoded PNGs are frozen and shared. `Motion` checks Windows animation preferences before starting transitions. High contrast uses system colors. English and Ukrainian strings come from embedded JSON resources. All sound effects are embedded PCM files controlled by one preference.
 
 ## Preferences and updates
 

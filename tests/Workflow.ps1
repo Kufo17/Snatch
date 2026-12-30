@@ -11,6 +11,7 @@ param(
     [uri] $Url = 'http://127.0.0.1:47329/slow.mp4',
     [string] $ExpectedFolder,
     [switch] $InvokeButton,
+    [switch] $ArrowKeys,
     [string] $CaptureFolder = (Join-Path $PSScriptRoot '..\.tools\workflow'),
     [ValidateRange(5,300)] [int] $TimeoutSeconds = 45
 )
@@ -186,6 +187,9 @@ try {
     }
     if ($InvokeButton) {
         $buttons[$digit-1].GetCurrentPattern([Windows.Automation.InvokePattern]::Pattern).Invoke()
+    } elseif ($ArrowKeys) {
+        for ($i = 1; $i -lt $digit; $i++) { [SnatchWorkflow]::Keys($menu, $appId, 40) }
+        [SnatchWorkflow]::Keys($menu, $appId, 13)
     } else {
         [SnatchWorkflow]::Keys($menu, $appId, 48 + $digit)
     }
@@ -213,6 +217,7 @@ try {
                 throw 'Download failed.'
             }
             if ($status.StartsWith("Snatch $($words.Completed)")) {
+                Start-Sleep -Milliseconds 700
                 Save-SnatchPopup $hud 'success'
                 $completed = $true
             }

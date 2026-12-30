@@ -36,7 +36,7 @@ public partial class App
     internal void InstallUpdate()
     {
         if (Release.Status != UpdateStatus.Ready || _closing || ReleaseAction != null) return;
-        if (Updating || _jobs.Values.Any(entry => entry.State.Stage != JobStage.Failed))
+        if (Updating || _jobs.Values.Any(entry => entry.Active))
         {
             _settings?.Notify("UpdateBusy");
             return;

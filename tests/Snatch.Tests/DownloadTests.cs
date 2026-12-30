@@ -32,6 +32,7 @@ public static class DownloadTests
         TestNaming();
         await TestRetriesAsync();
         await TestQueueAsync();
+        await TestNotificationAsync();
         using var disconnected = new BrokenStream();
         try
         {
@@ -189,6 +190,29 @@ public static class DownloadTests
             Reject(() => FileNaming.Publish(path, dir.FullName, "../out"), DownloadError.Destination);
         }
         finally { dir.Delete(true); }
+    }
+
+    private static async Task TestNotificationAsync()
+    {
+        const string path = @"D:\Downloads\Spring (2).mp4";
+        var finished = new TaskCompletionSource<JobUpdate>(TaskCreationOptions.RunContinuationsAsynchronously);
+        await using var queue = new DownloadQueue((job,report,_) =>
+        {
+            report(job.Status(JobStage.Downloading) with { FileName = "Spring" });
+            report(job.Progress(35,100,20));
+            report(job.Status(JobStage.Finalizing) with { FileName=Path.GetFileName(path),SavedPath=path });
+            return Task.CompletedTask;
+        },Task.Delay);
+        JobUpdate? progress = null;
+        queue.Changed += state =>
+        {
+            if (state.Percent != null) progress = state;
+            if (state.Stage is JobStage.Completed or JobStage.Failed) finished.TrySetResult(state);
+        };
+        queue.Enqueue("https://example.org",MediaKind.Video,new());
+        var last = await finished.Task.WaitAsync(TimeSpan.FromSeconds(5));
+        Check(progress is { FileName:"Spring", Percent:35, SavedPath:null }, "Keep the title during progress.");
+        Check(last is { FileName:"Spring (2).mp4", SavedPath:path }, "Reveal the actual collision-safe file.");
     }
 
     private static async Task TestRetriesAsync()

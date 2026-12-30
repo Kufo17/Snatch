@@ -80,6 +80,10 @@ public static class UpdateTests
         var dir = Directory.CreateTempSubdirectory("snatch-updater-");
         try
         {
+            using var client = new HttpClient(new Handler(_ => Text(Metadata("v2.0.0"))));
+            var upgrade = new AppUpdater(Path.Combine(dir.FullName,"birch"),client,"1.1.0");
+            Assert(await upgrade.CheckAsync(true,CancellationToken.None) is
+                { Status:UpdateStatus.Available, Version:"2.0.0" }, "Birch is offered to 1.1.0");
             await CheckStates(dir.FullName);
             await SafeDownload(dir.FullName);
             await FallbackAndRedirects(dir.FullName);

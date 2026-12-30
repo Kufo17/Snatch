@@ -21,7 +21,8 @@ public enum DownloadError
 
 public sealed record JobUpdate(Guid Id, MediaKind Kind, JobStage Stage, double? Percent = null,
     long Bytes = 0, double BytesPerSecond = 0, DownloadError? Error = null,
-    string? Detail = null, long? TotalBytes = null, TimeSpan? Remaining = null);
+    string? Detail = null, long? TotalBytes = null, TimeSpan? Remaining = null,
+    string? FileName = null, string? SavedPath = null);
 
 public sealed record DownloadOptions
 {
@@ -33,6 +34,9 @@ public sealed record DownloadOptions
 internal sealed record DownloadRequest(Guid Id, string Url, MediaKind Kind, DownloadOptions Options)
 {
     internal JobUpdate Status(JobStage stage, string? detail = null) => new(Id, Kind, stage, Detail: detail);
+
+    internal string Name(MediaInfo info, Uri source, int index = 1) =>
+        FileNaming.Render(Options.Template, info, FileNaming.Source(source), index, Kind == MediaKind.Carousel);
 
     internal JobUpdate Progress(long bytes, long? total, double speed, int index = 1, int count = 1)
     {

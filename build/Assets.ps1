@@ -1,27 +1,60 @@
-# Original mark and crystalline confirmation. Committed assets need no build-time generation.
+# Rebuild the multi-size icon from the untouched source artwork.
 $ErrorActionPreference = 'Stop'
 Add-Type -AssemblyName PresentationCore,WindowsBase
 $root = [IO.Path]::GetFullPath("$PSScriptRoot\..\src\Snatch\Assets")
-[IO.Directory]::CreateDirectory($root) | Out-Null
-function New-SnatchGradient([string]$top,[string]$bottom,[double]$angle) {
-    [Windows.Media.LinearGradientBrush]::new([Windows.Media.ColorConverter]::ConvertFromString($top),[Windows.Media.ColorConverter]::ConvertFromString($bottom),$angle)
+$image = [Windows.Media.Imaging.BitmapImage]::new([uri]"$PSScriptRoot\Birch-original.png")
+$source = [Windows.Media.Imaging.FormatConvertedBitmap]::new($image,[Windows.Media.PixelFormats]::Bgra32,$null,0)
+$w = $source.PixelWidth
+$h = $source.PixelHeight
+$data = [byte[]]::new(4*$w*$h)
+$source.CopyPixels($data,4*$w,0)
+
+# Retain the connected mark, dropping detached flecks and pale fringe at the outer edge.
+Add-Type -TypeDefinition @"
+using System.Collections.Generic;
+public static class BirchIcon {
+    public static byte[] Clean(byte[] pixels,int w,int h) {
+        var keep = new bool[w*h];
+        var stack = new Stack<int>();
+        stack.Push(h/2*w + w/2);
+        while (stack.Count > 0) {
+            int i = stack.Pop();
+            if (i<0 || i>=keep.Length || keep[i] || pixels[i*4+3]<22) continue;
+            int x=i%w,y=i/w;
+            if ((x<94 || x>1156 || y<94 || y>1178) && pixels[i*4]>160) continue;
+            keep[i]=true;
+            stack.Push(i-1);
+            stack.Push(i+1);
+            stack.Push(i-w);
+            stack.Push(i+w);
+        }
+        for (int i=0;i<keep.Length;i++)
+            if (!keep[i]) pixels[i*4+3]=0;
+        return pixels;
+    }
 }
+"@
+$data=[BirchIcon]::Clean($data,$w,$h)
+$clean = [Windows.Media.Imaging.BitmapSource]::Create($w,$h,96,96,[Windows.Media.PixelFormats]::Bgra32,$null,$data,4*$w)
 $frames = @()
 foreach($size in 16,20,24,32,40,48,64,128,256) {
     $visual = [Windows.Media.DrawingVisual]::new()
+    [Windows.Media.RenderOptions]::SetBitmapScalingMode($visual,'HighQuality')
     $dc = $visual.RenderOpen()
     $dc.PushTransform([Windows.Media.ScaleTransform]::new($size / 100, $size / 100))
-    $gloss = New-SnatchGradient '#F1CCFF' '#9655D6' 58
-    $surface = New-SnatchGradient '#9F5CD3' '#391959' 70
-    $surface.GradientStops.Add([Windows.Media.GradientStop]::new([Windows.Media.ColorConverter]::ConvertFromString('#341D53'),0.34))
-    $surface.GradientStops.Add([Windows.Media.GradientStop]::new([Windows.Media.ColorConverter]::ConvertFromString('#27133D'),0.62))
-    $surface.GradientStops[1].Color = [Windows.Media.ColorConverter]::ConvertFromString('#AE57EF')
-    $dc.DrawRoundedRectangle($surface,[Windows.Media.Pen]::new($gloss,2.3),[Windows.Rect]::new(2.2,2.2,95.6,95.6),26,26)
-    $stroke = [Windows.Media.Pen]::new([Windows.Media.Brushes]::White, $(if($size -le 24){8.6}else{6.6}))
-    $stroke.LineJoin='Round'
-    $stroke.StartLineCap='Round'
-    $stroke.EndLineCap='Round'
-    $dc.DrawGeometry($null,$stroke,[Windows.Media.Geometry]::Parse('M50,23 L50,60 M34,45 L50,61 L66,45 M29,67 L29,74 L71,74 L71,67'))
+    if ($size -le 24) {
+        $ink = [Windows.Media.BrushConverter]::new().ConvertFromString('#252B0D')
+        $ivory = [Windows.Media.BrushConverter]::new().ConvertFromString('#F8EAD6')
+        $edge = [Windows.Media.BrushConverter]::new().ConvertFromString('#92876C')
+        $dc.DrawRoundedRectangle($ivory,[Windows.Media.Pen]::new($edge,3),[Windows.Rect]::new(4,4,92,92),15,15)
+        $stroke = [Windows.Media.Pen]::new($ink,10)
+        $stroke.LineJoin='Round'
+        $stroke.StartLineCap='Round'
+        $stroke.EndLineCap='Round'
+        $dc.DrawGeometry($null,$stroke,[Windows.Media.Geometry]::Parse('M50,20 V60 M28,40 L50,62 72,40 M27,80 H73'))
+    } else {
+        $dc.DrawImage($clean,[Windows.Rect]::new(-2,-2,104,104))
+    }
     $dc.Pop()
     $dc.Close()
     $bmp = [Windows.Media.Imaging.RenderTargetBitmap]::new($size,$size,96,96,[Windows.Media.PixelFormats]::Pbgra32)
@@ -50,46 +83,5 @@ foreach($frame in $frames) {
 foreach($frame in $frames) {$writer.Write([byte[]]$frame)}
 $writer.Close()
 
-# Three soft strikes tuned to an open D major voicing. Each has a short-lived
-# inharmonic overtone, a quiet sympathetic resonance and a slight settling of pitch.
-# The last two delayed taps give depth without relying on external audio samples.
-$rate = 48000
-$n = [int]($rate * 0.59)
-$samples = [double[]]::new($n)
-foreach ($note in @(
-    @{ Start=0;     Frequency=587.330; Gain=0.73; Decay=12.5 },
-    @{ Start=0.063; Frequency=739.989; Gain=0.46; Decay=14.0 },
-    @{ Start=0.117; Frequency=1108.73; Gain=0.56; Decay=10.5 }
-)) {
-    $start = [int]($rate * $note.Start)
-    $omega = 2 * [Math]::PI * $note.Frequency
-    for ($i=$start; $i -lt $n; $i++) {
-        $t = ($i - $start) / $rate
-        $phase = $omega * ($t + 0.00014 * (1 - [Math]::Exp(-85*$t)))
-        $onset = 1 - [Math]::Exp(-430*$t)
-        $body = [Math]::Sin($phase) + 0.135 * [Math]::Sin($phase * 1.004)
-        $ring = 0.14 * [Math]::Sin(2.012*$phase) + 0.084 * [Math]::Sin(2.731*$phase)
-        $tone = $body * [Math]::Exp(-$note.Decay*$t) + $ring * [Math]::Exp(-31*$t)
-        $samples[$i] += $note.Gain * $onset * $onset * $tone
-    }
-}
-$writer = [IO.BinaryWriter]::new([IO.File]::Create("$root\Complete.wav"))
-$writer.Write([Text.Encoding]::ASCII.GetBytes('RIFF'))
-$writer.Write([int](36 + $n * 2))
-$writer.Write([Text.Encoding]::ASCII.GetBytes('WAVEfmt '))
-$writer.Write([int]16)
-$writer.Write([uint16]1)
-$writer.Write([uint16]1)
-$writer.Write([int]$rate)
-$writer.Write([int]($rate * 2))
-$writer.Write([uint16]2)
-$writer.Write([uint16]16)
-$writer.Write([Text.Encoding]::ASCII.GetBytes('data'))
-$writer.Write([int]($n * 2))
-for ($i=0; $i -lt $n; $i++) {
-    $x = $samples[$i]
-    if ($i -gt 1488) { $x += 0.075 * $samples[$i-1488] }
-    if ($i -gt 4272) { $x += 0.043 * $samples[$i-4272] }
-    $writer.Write([int16]($x * 7200 * [Math]::Min(1,($n-$i)/2400)))
-}
-$writer.Close()
+
+Copy-Item -LiteralPath "$root\Snatch.png" -Destination "$PSScriptRoot\..\docs\images\icon.png"

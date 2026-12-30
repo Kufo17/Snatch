@@ -51,6 +51,7 @@ internal sealed class YtDlpProvider : IMediaProvider
             .. Common(tools), "--abort-on-unavailable-fragments", "--fragment-retries", "0",
             "--concurrent-fragments", "3", "--windows-filenames", "--no-overwrites", "--no-simulate",
             "--output", stem + ".%(ext)s", "--output-na-placeholder", "null",
+            "--print", "before_dl:NAME [%(title)j,%(uploader,artist,channel)j,%(id)j]",
             "--print", "before_dl:STAGE DOWNLOAD",
             "--print", "after_move:RESULT [%(filepath)j,%(title)j,%(uploader,artist,channel)j,%(id)j]",
             "--newline", "--progress", "--progress-delta", "0.15",
@@ -107,7 +108,20 @@ internal sealed class YtDlpProvider : IMediaProvider
         }
         void Handle(string line)
         {
-            if (ParseProgress(line, transfer.Job) is { } progress)
+            if (line.StartsWith("NAME ", StringComparison.Ordinal))
+            {
+                // Metadata is optional and must never cause a transfer to fail.
+                try
+                {
+                    if (JsonSerializer.Deserialize<string?[]>(line[5..]) is [var title,var author,var id])
+                    {
+                        var name = transfer.Job.Name(new(title ?? "",author ?? "",id ?? ""),transfer.Source);
+                        transfer.Report(transfer.Job.Status(JobStage.Downloading) with { FileName = name });
+                    }
+                }
+                catch (JsonException) { }
+            }
+            else if (ParseProgress(line, transfer.Job) is { } progress)
             {
                 if (merging || result != null) return;
                 merging = progress.Stage == JobStage.Merging;
