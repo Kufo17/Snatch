@@ -128,6 +128,8 @@ try {
     & $dotnet publish src/Snatch/Snatch.csproj -c Release -r win-x64 --self-contained true -p:DebugType=None -p:DebugSymbols=false -o $stage
     if ($LASTEXITCODE) { throw "Publish exited with $LASTEXITCODE." }
     $compiler = Get-SnatchCompiler
+    # A new icon path prevents Windows from reusing its cached purple Snatch.exe icon.
+    Copy-Item -LiteralPath 'src\Snatch\Assets\Snatch.ico' -Destination "$stage\Snatch-Birch.ico"
     Copy-Item -LiteralPath 'LICENSE', 'README.md', 'CHANGELOG.md', 'RELEASE_NOTES.md', 'THIRD_PARTY_NOTICES.md', 'SECURITY.md', 'ARCHITECTURE.md', 'CONTRIBUTING.md' -Destination $stage
     Copy-Item -LiteralPath 'RELEASE_NOTES.md' -Destination $artifacts -Force
     $docs = New-Item -ItemType Directory -Path (Join-Path $stage 'docs')

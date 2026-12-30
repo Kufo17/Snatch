@@ -13,7 +13,7 @@ The runner prints a result for each suite and exits with a nonzero code on failu
 | Suite | What it checks |
 | --- | --- |
 | Browser | Adapter selection, URL normalization, partial edits and clipboard restoration conditions |
-| Dependencies | Engine versions, package integrity, archive paths and recovery after a failed update |
+| Dependencies | Engine versions, package integrity, archive paths, timeouts, skipped publishers, cancellation and recovery after a failed update |
 | Downloads | Provider arguments, progress parsing, post limits, safe filenames, three concurrent jobs, a FIFO queue, two transient retries and cancellation |
 | Cover metadata | Native video identification, candidate sizes, original covers, alternate frames, playlists, signed URLs, structured video metadata and unrelated images |
 | Image downloads | Photo and mixed post selection, metadata-only commands, host restrictions, direct images, missing covers and invalid HTTP responses over loopback |

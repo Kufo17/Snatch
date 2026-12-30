@@ -84,6 +84,10 @@ public static class UpdateTests
             var upgrade = new AppUpdater(Path.Combine(dir.FullName,"birch"),client,"1.1.0");
             Assert(await upgrade.CheckAsync(true,CancellationToken.None) is
                 { Status:UpdateStatus.Available, Version:"2.0.0" }, "Birch is offered to 1.1.0");
+            using var patchFeed = new HttpClient(new Handler(_ => Text(Metadata("v2.0.1"))));
+            var patch = new AppUpdater(Path.Combine(dir.FullName,"patch"),patchFeed,"2.0.0");
+            Assert(await patch.CheckAsync(true,CancellationToken.None) is
+                { Status:UpdateStatus.Available, Version:"2.0.1" }, "Patch is offered to 2.0.0");
             await CheckStates(dir.FullName);
             await SafeDownload(dir.FullName);
             await FallbackAndRedirects(dir.FullName);

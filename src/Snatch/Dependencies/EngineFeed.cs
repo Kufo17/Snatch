@@ -19,8 +19,8 @@ internal sealed record Engine(string Name, string Repository, string AssetPatter
     [
         new("yt-dlp", "yt-dlp/yt-dlp", "yt-dlp.exe", ["yt-dlp.exe"], "2026.12.12",
             "4ecf269cf8d492df9a1e5c8b52658a2b531bb18cb7739045229707fa3d8c76b6"),
-        new("gallery-dl", "mikf/gallery-dl", "gallery-dl.exe", ["gallery-dl.exe"], "v1.32.22",
-            "93b935caee40296ce1d0a0498bd8cd711d9da77502e7c213bef2db6e1a9655b7"),
+        new("gallery-dl", "mikf/gallery-dl", "gallery-dl.exe", ["gallery-dl.exe"], "v1.32.23",
+            "558efa58ac58504c2a2612f91598f6d60cd55d7a07bf7b075007c89ad2c68397"),
         new("Deno", "denoland/deno", "deno-x86_64-pc-windows-msvc.zip", ["deno.exe"], "v2.9.9",
             "efdeb5d780faba02b4af2dddaaae6b360c188f97f0e43774df56e0240b7aeade"),
         new("FFmpeg", "GyanD/codexffmpeg", "ffmpeg-{tag}-essentials_build.zip", ["ffmpeg.exe", "ffprobe.exe"],
@@ -77,7 +77,7 @@ internal sealed class EngineFeed(HttpClient client)
         throw new InvalidDataException("Missing release checksum.");
     }
 
-    internal async Task<Release> LatestAsync(Engine engine, CancellationToken token)
+    internal async Task<Release?> LatestAsync(Engine engine, string? verifiedVersion, CancellationToken token)
     {
         var url = $"{engine.Api}/repos/{engine.Repository}/releases/latest";
         using var json = JsonDocument.Parse(await SmallFileAsync(url, token));
@@ -90,6 +90,10 @@ internal sealed class EngineFeed(HttpClient client)
         var asset = root.GetProperty("assets").EnumerateArray().Single(a => a.GetProperty("name").GetString() == file);
         if (asset.GetProperty("browser_download_url").GetString() != engine.BaseUrl(tag) + file)
             throw new InvalidDataException("Unexpected release location.");
+
+        // Only request a separate checksum for a new, unpinned Codeberg download.
+        if (tag.TrimStart('v') == verifiedVersion) return null;
+        if (engine.IsCodeberg && tag == engine.InitialTag) return new(engine, tag, engine.InitialHash);
 
         string hash;
         if (engine.IsCodeberg)
@@ -131,13 +135,15 @@ internal sealed class EngineFeed(HttpClient client)
         {
             token.ThrowIfCancellationRequested();
             using var deadline = CancellationTokenSource.CreateLinkedTokenSource(token);
-            deadline.CancelAfter(timeout);
+            // Retry a stalled connection once without restarting a long transfer that already timed out.
+            deadline.CancelAfter(TimeSpan.FromSeconds(attempt == 0 ? 12 : 30));
             try
             {
                 output.Position = 0;
                 output.SetLength(0);
                 using var response = await OpenAsync(new Uri(url), deadline.Token);
                 response.EnsureSuccessStatusCode();
+                deadline.CancelAfter(timeout);
                 if (response.Content.Headers.ContentLength > limit) throw new InvalidDataException("Oversized release.");
                 await using var stream = await response.Content.ReadAsStreamAsync(deadline.Token);
                 byte[] buffer = new byte[65536];
@@ -151,7 +157,8 @@ internal sealed class EngineFeed(HttpClient client)
             }
             catch (OperationCanceledException ex) when (!token.IsCancellationRequested)
             {
-                throw new HttpRequestException("Release download timed out.", ex);
+                if (attempt != 0 || output.Position != 0 && output is FileStream)
+                    throw new HttpRequestException("Release download timed out.", ex);
             }
             catch (HttpRequestException ex) when (attempt < 2
                 && ex.StatusCode is null or HttpStatusCode.RequestTimeout or >= HttpStatusCode.InternalServerError) { }

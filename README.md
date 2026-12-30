@@ -7,7 +7,7 @@
   <a href="https://github.com/Kufo17/Snatch/releases/latest">Release notes and SHA-256</a>
 </p>
 
-## Snatch 2.0 — Birch
+## Snatch 2.0.1 — Birch
 
 Open a video or post, press <kbd>Ctrl</kbd> + <kbd>Alt</kbd> + <kbd>Shift</kbd> + <kbd>D</kbd>, then choose what to save. Snatch runs in the notification area. Once the file is ready, click **Download complete** to find it in Explorer.
 
@@ -96,6 +96,8 @@ Transient network failures get up to two retries. A carousel keeps the order of 
 ## Updates, privacy and removal
 
 At startup, Snatch checks [stable GitHub Releases](https://github.com/Kufo17/Snatch/releases) at most once a day under normal conditions. **Check for updates** refreshes the status manually. Review the notes and choose whether to download. Snatch checks the installer against its SHA-256 digest and waits for you to run it. Portable users can instead download the new ZIP, exit Snatch and replace the program files while keeping `Data`. **Settings → ⋯ → Update media tools** manages the media utilities separately.
+
+If a media tool publisher is unreachable, Snatch keeps that tool’s verified copy and continues checking the others. The status below the tools lists any that need a retry.
 
 Settings, verified tools, the update cache and limited diagnostics stay in `%LOCALAPPDATA%\Snatch` or the portable `Data` folder. Snatch keeps no browsing or download history. Read [Security and privacy](SECURITY.md) for network access, clipboard handling and verification limits.
 

@@ -1,5 +1,11 @@
 # Changelog
 
+## [2.0.1 — Birch](https://github.com/Kufo17/Snatch/releases/tag/v2.0.1) · 2026-12-30
+
+- Give the Windows shortcut its own Birch icon so upgrades can replace the cached purple taskbar icon.
+- Retry stalled media tool requests and skip redundant checksum downloads. If one publisher is unavailable, keep that tool’s verified copy and continue checking the others.
+- Show when the tool updater is working, which tools changed and which ones need another try.
+
 ## [2.0.0 — Birch](https://github.com/Kufo17/Snatch/releases/tag/v2.0.0) · 2026-12-30
 
 - Redesigned the Windows app with pale birch, moss, olive controls, motion preferences and a new multi-resolution icon.

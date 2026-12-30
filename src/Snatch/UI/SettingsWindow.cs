@@ -119,6 +119,8 @@ internal sealed class SettingsWindow : BirchWindow
         DockPanel.SetDock(top,Dock.Top);
         root.Children.Add(top);
         _status = Label("",12.5,"Muted");
+        _status.TextWrapping = TextWrapping.Wrap;
+        AutomationProperties.SetLiveSetting(_status, System.Windows.Automation.AutomationLiveSetting.Polite);
         _message = Label("",12.5,"Warning");
         _message.TextWrapping = TextWrapping.Wrap;
         var feedback = new Grid { MinHeight=21, Margin=new(14,0,47,4), Children={ _status,_message } };
@@ -158,8 +160,13 @@ internal sealed class SettingsWindow : BirchWindow
     public void RefreshStatus(bool reload = false)
     {
         if (reload && _section == "About") { Navigate("About"); return; }
-        if (_update != null) _update.IsEnabled = !_app.Updating;
+        if (_update != null)
+        {
+            _update.IsEnabled = !_app.Updating;
+            _update.Content = T(_app.Updating ? "ToolsUpdating" : "Update");
+        }
         _status.Text = _message.Text.Length == 0 ? _app.EngineStatus : "";
+        _status.Foreground = Ink(_app.EngineWarning ? "Warning" : _app.Updating ? "Muted" : "Accent");
         _status.ToolTip = _status.Text;
         _message.ToolTip = _message.Text;
     }

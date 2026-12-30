@@ -98,6 +98,7 @@ public static class DependencyTests
         Check(manager.InstalledVersions.Count == 5 &&
             manager.InstalledVersions["FFmpeg"] == manager.InstalledVersions["FFprobe"], "Version reporting.");
 
+        await TestAvailabilityAsync(root, original);
         handler.Tag = "2020.01.01";
         await RejectAsync(() => manager.UpdateAsync(null, default));
         Check(handler.Hits == 1, "Downgrade attempted a download.");
@@ -115,6 +116,80 @@ public static class DependencyTests
         File.AppendAllText(results[0].YtDlp, "damaged");
         await RejectAsync(() => manager.EnsureAsync(null, default));
         Check(handler.Hits == 5, "Changed executable was reused.");
+    }
+
+    private static async Task TestAvailabilityAsync(string root, string original)
+    {
+        var server = new AvailabilityServer();
+        using var http = new HttpClient(server);
+        var manager = new DependencyManager(root, http);
+        var gallery = Engine.All.Single(e => e.IsCodeberg);
+        var feed = new EngineFeed(http);
+        var pinned = await feed.LatestAsync(gallery, "1.32.22", default);
+        Check(pinned?.Hash == gallery.InitialHash && server.Calls == 1, "Pinned release requested another checksum.");
+        server.GalleryTag = "v1.99.0";
+        var newer = await feed.LatestAsync(gallery, gallery.InitialTag.TrimStart('v'), default);
+        Check(newer?.Hash == new string('b',64) && server.Calls == 3, "New gallery release needs its own checksum.");
+
+        server.Timeouts = 1;
+        server.GalleryTag = gallery.InitialTag;
+        var result = await manager.UpdateAsync(null, default);
+        Check(result.Updated.Count == 0 && result.Unavailable.Count == 0 && server.Calls == 8,
+            "Stalled metadata should retry once without downloading a current tool.");
+
+        server.Timeouts = 2;
+        server.LastEngine = null;
+        var stalled = await manager.UpdateAsync(null, default);
+        Check(stalled.Unavailable.SequenceEqual(["gallery-dl"]) && server.Calls == 13 &&
+            server.LastEngine == Engine.All.Last().Name, "Exhausted metadata retries blocked later checks.");
+
+        server.GalleryTag = "v1.99.0";
+        server.LastEngine = null;
+        var partial = await manager.UpdateAsync(null, default);
+        Check(partial.Unavailable.SequenceEqual(["gallery-dl"]) && partial.Updated.Count == 0 &&
+            server.LastEngine == Engine.All.Last().Name, "Unreachable download blocked later checks.");
+        Check(File.ReadAllText(Path.Combine(root, "active.json")) == original &&
+            !Directory.EnumerateFiles(root, "*.tmp", SearchOption.AllDirectories).Any(),
+            "Unreachable publisher changed the installation or leaked staging.");
+
+        using var cancel = new CancellationTokenSource();
+        server.Cancel = cancel;
+        int calls = server.Calls;
+        try { await manager.UpdateAsync(null, cancel.Token); throw new Exception("Cancellation was swallowed."); }
+        catch (OperationCanceledException) when (cancel.IsCancellationRequested) { }
+        Check(server.Calls == calls + 1, "User cancellation must never retry.");
+    }
+
+    private sealed class AvailabilityServer : HttpMessageHandler
+    {
+        public int Calls;
+        public int Timeouts;
+        public string? GalleryTag, LastEngine;
+        public CancellationTokenSource? Cancel;
+
+        protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken token)
+        {
+            Calls++;
+            Cancel?.Cancel();
+            token.ThrowIfCancellationRequested();
+            string url = request.RequestUri!.AbsoluteUri;
+            var engine = Engine.All.Single(e => url.Contains("/" + e.Repository + "/"));
+            LastEngine = engine.Name;
+            if (engine.IsCodeberg && Timeouts > 0)
+            {
+                Timeouts--;
+                throw new TaskCanceledException("Stalled response");
+            }
+            if (url.EndsWith("/SHA256SUMS"))
+                return Task.FromResult(new HttpResponseMessage { Content = new StringContent(new string('b',64) + "  gallery-dl.exe") });
+            if (!url.EndsWith("/releases/latest"))
+                return Task.FromResult(new HttpResponseMessage(HttpStatusCode.NotFound));
+            string tag = engine.IsCodeberg && GalleryTag != null ? GalleryTag : engine.InitialTag;
+            string file = engine.Asset(tag);
+            var asset = new { name = file, browser_download_url = engine.BaseUrl(tag) + file };
+            return Task.FromResult(new HttpResponseMessage { Content = new StringContent(JsonSerializer.Serialize(new
+                { tag_name = tag, draft = false, prerelease = false, assets = new[] { asset } })) });
+        }
     }
 
     private sealed class FixtureServer : HttpMessageHandler

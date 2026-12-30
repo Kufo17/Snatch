@@ -13,6 +13,7 @@ using System.Threading.Tasks;
 namespace Snatch.Dependencies;
 
 public sealed record ToolPaths(string YtDlp, string GalleryDl, string Ffmpeg, string Ffprobe, string Deno);
+public sealed record ToolUpdateResult(ToolPaths Paths, IReadOnlyList<string> Updated, IReadOnlyList<string> Unavailable);
 
 /// <summary>Owns one per-user engine directory. A job keeps its original paths across updates.</summary>
 public sealed class DependencyManager
@@ -54,9 +55,9 @@ public sealed class DependencyManager
     }
 
     public Task<ToolPaths> EnsureAsync(IProgress<string>? progress, CancellationToken token) =>
-        Task.Run(() => PrepareAsync(false, progress, token), token);
+        Task.Run(async () => (await PrepareAsync(false, progress, token)).Paths, token);
 
-    public Task<ToolPaths> UpdateAsync(IProgress<string>? progress, CancellationToken token) =>
+    public Task<ToolUpdateResult> UpdateAsync(IProgress<string>? progress, CancellationToken token) =>
         Task.Run(() => PrepareAsync(true, progress, token), token);
 
     private Dictionary<string, Installation> Read(string path)
@@ -102,7 +103,7 @@ public sealed class DependencyManager
         return true;
     }
 
-    private async Task<ToolPaths> PrepareAsync(bool update, IProgress<string>? progress, CancellationToken token)
+    private async Task<ToolUpdateResult> PrepareAsync(bool update, IProgress<string>? progress, CancellationToken token)
     {
         await gate.WaitAsync(token);
         var staged = new List<string>();
@@ -118,6 +119,7 @@ public sealed class DependencyManager
                 pruned = true;
             }
             Dictionary<string, Installation> next = [];
+            List<string> updated = [], unavailable = [];
             bool repaired = false;
             foreach (var engine in Engine.All)
             {
@@ -133,19 +135,25 @@ public sealed class DependencyManager
                 if (item == null || update)
                 {
                     progress?.Report(engine.Name);
-                    var release = update ? await feed.LatestAsync(engine, token)
-                        : new Release(engine, engine.InitialTag, engine.InitialHash);
-                    var version = EngineFeed.ParseVersion(release.Version);
-                    var minimum = EngineFeed.ParseVersion(item?.Version ?? engine.InitialTag.TrimStart('v'));
-                    if (version < minimum) throw new InvalidDataException("Release would downgrade the engine.");
-                    if (item == null || version > minimum)
+                    try
                     {
-                        var id = Guid.NewGuid().ToString("N");
-                        staged.Add(id);
-                        item = await InstallAsync(release, id, token);
+                        var replacement = await StageAsync(engine, item, update, token);
+                        if (replacement != null)
+                        {
+                            item = replacement;
+                            staged.Add(item.Folder);
+                            updated.Add(engine.Name);
+                        }
+                    }
+                    catch (Exception ex) when (update && item != null && ex is HttpRequestException or HttpIOException)
+                    {
+                        // Only a verified installed copy may stand in for an unreachable publisher.
+                        // Integrity failures and caller cancellation still abort the transaction.
+                        token.ThrowIfCancellationRequested();
+                        unavailable.Add(engine.Name);
                     }
                 }
-                next[engine.Name] = item;
+                next[engine.Name] = item ?? throw new InvalidDataException("Missing engine.");
             }
 
             token.ThrowIfCancellationRequested();
@@ -163,14 +171,30 @@ public sealed class DependencyManager
             }
 
             string PathFor(string key, string file) => Path.Combine(root, next[key].Folder, file);
-            return new ToolPaths(PathFor("yt-dlp", "yt-dlp.exe"), PathFor("gallery-dl", "gallery-dl.exe"),
+            var paths = new ToolPaths(PathFor("yt-dlp", "yt-dlp.exe"), PathFor("gallery-dl", "gallery-dl.exe"),
                 PathFor("FFmpeg", "ffmpeg.exe"), PathFor("FFmpeg", "ffprobe.exe"), PathFor("Deno", "deno.exe"));
+            return new(paths, updated, unavailable);
         }
         finally
         {
             try { foreach (string id in staged) RemoveStaging(id); }
             finally { gate.Release(); }
         }
+    }
+
+    private async Task<Installation?> StageAsync(Engine engine, Installation? current, bool update, CancellationToken token)
+    {
+        var release = update ? await feed.LatestAsync(engine, current?.Version, token)
+            : new Release(engine, engine.InitialTag, engine.InitialHash);
+        if (release == null) return null;
+        var version = EngineFeed.ParseVersion(release.Version);
+        var minimum = EngineFeed.ParseVersion(current?.Version ?? engine.InitialTag.TrimStart('v'));
+        if (version < minimum) throw new InvalidDataException("Release would downgrade the engine.");
+        if (current != null && version == minimum) return null;
+
+        var id = Guid.NewGuid().ToString("N");
+        try { return await InstallAsync(release, id, token); }
+        catch { RemoveStaging(id); throw; }
     }
 
     private async Task<Installation> InstallAsync(Release release, string id, CancellationToken token)

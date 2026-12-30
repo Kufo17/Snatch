@@ -52,6 +52,7 @@ public partial class App : Application
     internal DependencyManager Engines { get; } = new(Path.Combine(Storage.Root, "engines"));
     internal bool Updating { get; private set; }
     internal string EngineStatus { get; private set; } = "";
+    internal bool EngineWarning { get; private set; }
     private Task? _update;
 
     protected override void OnStartup(StartupEventArgs e)
@@ -128,6 +129,7 @@ public partial class App : Application
     private async Task UpdateEnginesAsync(bool manual)
     {
         Updating = true;
+        EngineWarning = false;
         string message = manual ? "Checking" : "Setup";
         EngineStatus = T(message).TrimEnd('…') + "…";
         _settings?.RefreshStatus();
@@ -139,14 +141,28 @@ public partial class App : Application
         });
         try
         {
-            if (manual) await Engines.UpdateAsync(progress, _shutdown.Token);
-            else await Engines.EnsureAsync(progress, _shutdown.Token);
-            EngineStatus = manual ? T("Ready") : "";
+            if (manual)
+            {
+                var result = await Engines.UpdateAsync(progress, _shutdown.Token);
+                EngineWarning = result.Unavailable.Count != 0;
+                EngineStatus = result.Updated.Count == 0 ? "" :
+                    string.Format(T("ToolsUpdated"), string.Join(", ", result.Updated));
+                if (EngineWarning)
+                    EngineStatus = (EngineStatus + " " + string.Format(T("ToolsUnavailable"),
+                        string.Join(", ", result.Unavailable))).TrimStart();
+                else if (result.Updated.Count == 0) EngineStatus = T("Ready");
+            }
+            else
+            {
+                await Engines.EnsureAsync(progress, _shutdown.Token);
+                EngineStatus = "";
+            }
         }
         catch (OperationCanceledException) when (_shutdown.IsCancellationRequested) { }
         catch (Exception ex)
         {
             Storage.Record("EngineSetup", ex.HResult);
+            EngineWarning = true;
             EngineStatus = T(manual ? "UpdateFailed" : "Dependency");
         }
         finally { Updating = false; _settings?.RefreshStatus(true); }

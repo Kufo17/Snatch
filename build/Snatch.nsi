@@ -76,10 +76,13 @@ Section "Snatch" Required
     SetOutPath "$INSTDIR"
     File /r "${APP_DIR}\*"
     WriteUninstaller "$INSTDIR\Uninstall.exe"
-    CreateShortcut "$SMPROGRAMS\Snatch.lnk" "$INSTDIR\Snatch.exe" "--settings"
+    CreateShortcut "$SMPROGRAMS\Snatch.lnk" "$INSTDIR\Snatch.exe" "--settings" "$INSTDIR\Snatch-Birch.ico" 0
+    ; Tell Explorer about just these two items on an in-place upgrade.
+    System::Call 'shell32::SHChangeNotify(i 0x2000, i 0x1005, w "$INSTDIR\Snatch.exe", p 0)'
+    System::Call 'shell32::SHChangeNotify(i 0x2000, i 0x1005, w "$SMPROGRAMS\Snatch.lnk", p 0)'
     WriteRegStr HKCU "${UNINSTALL}" "DisplayName" "Snatch"
     WriteRegStr HKCU "${UNINSTALL}" "DisplayVersion" "${VERSION}"
-    WriteRegStr HKCU "${UNINSTALL}" "DisplayIcon" "$INSTDIR\Snatch.exe"
+    WriteRegStr HKCU "${UNINSTALL}" "DisplayIcon" "$INSTDIR\Snatch-Birch.ico"
     WriteRegStr HKCU "${UNINSTALL}" "Publisher" "Snatch contributors"
     WriteRegStr HKCU "${UNINSTALL}" "InstallLocation" "$INSTDIR"
     WriteRegStr HKCU "${UNINSTALL}" "UninstallString" '"$INSTDIR\Uninstall.exe"'
