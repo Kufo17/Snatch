@@ -1,7 +1,14 @@
-Snatch 2.0.1 — Birch
+Snatch 1.0.0 — Birch
 
-- Fixed an upgrade issue that could leave the old purple icon on the Windows taskbar. The Start menu shortcut now uses a dedicated Birch icon.
-- Update media tools retries stalled requests and avoids downloading checksums it already has. If a publisher is unavailable, Snatch keeps that tool’s verified copy and checks the others.
-- The button now shows when an update is running. The status lists updated tools and any that need another try.
+Press **Ctrl + Alt + Shift + D** on a video or post to save a video, audio track, cover image or carousel. Snatch runs in the Windows tray and supports English and Ukrainian.
 
-Run the installer to update an installed copy. For a portable copy, exit Snatch and replace the program files while keeping the Data folder. Both Windows x64 packages are unsigned. Compare manual downloads with SHA256SUMS.txt.
+Open **Settings → ⋯ → About Snatch** for GitHub and update controls. To restore a hidden transfer, right-click the tray icon and choose **Show downloads**.
+
+### Windows 10 and 11 x64
+
+- **Snatch-Setup-x64.exe** installs Snatch for your account and adds a Start menu shortcut.
+- **Snatch-Portable-x64.zip** runs from a writable folder. Extract the whole archive and launch Snatch.exe.
+
+Both packages include the .NET runtime and are unsigned. Compare your download with **SHA256SUMS.txt**. First launch downloads about 210 MB of media tools.
+
+If you used an earlier build, exit Snatch and install this release manually. For portable copies, keep your Data folder when replacing the program files.

@@ -47,7 +47,6 @@ public partial class App : Application
         public bool Hidden;
         public bool Active => State.Stage is not (JobStage.Completed or JobStage.Failed);
     }
-    internal bool HasJobs => _jobs.Values.Any(e => e.State.Stage != JobStage.Completed);
     internal Preferences Prefs { get; private set; } = new();
     internal DependencyManager Engines { get; } = new(Path.Combine(Storage.Root, "engines"));
     internal bool Updating { get; private set; }
@@ -93,7 +92,8 @@ public partial class App : Application
         {
             if (_closing) return;
             if (args.Button == Forms.MouseButtons.Left) ShowSettings("General");
-            else if (args.Button == Forms.MouseButtons.Right) ShowPopup(new TrayMenu(SelectTray), Desktop.Cursor(), true);
+            else if (args.Button == Forms.MouseButtons.Right)
+                ShowPopup(new TrayMenu(SelectTray, _jobs.Values.Any(job => job.Hidden)), Desktop.Cursor(), true);
         });
         foreach (var name in new[] { "Select","Complete","Error","Chime" })
         {
@@ -232,6 +232,7 @@ public partial class App : Application
         {
             case "Exit": Quit(); break;
             case "OpenFolder": OpenFolder(); break;
+            case "Show": ShowJobs(); break;
             default: ShowSettings(action); break;
         }
     }
@@ -320,7 +321,7 @@ public partial class App : Application
         RefreshJobs();
     }
 
-    internal void ShowJobs()
+    private void ShowJobs()
     {
         foreach (var entry in _jobs.Values) entry.Hidden = false;
         RefreshJobs();

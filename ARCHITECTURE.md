@@ -40,7 +40,7 @@ The optional pipeline observer aggregates elapsed time by phase in memory withou
 
 ## Windows UI
 
-`Desktop` places the selector and tray menu in the monitor work area using physical pixels and per-monitor DPI. Each download gets a non-activating notification anchored to the work area where it started. Additional cards wait if the stack is full. Active jobs can be hidden or cancelled. Settings → ⋯ → Show downloads restores hidden transfers.
+`Desktop` places the selector and tray menu in the monitor work area using physical pixels and per-monitor DPI. Each download gets a non-activating notification anchored to the work area where it started. Additional cards wait if the stack is full. Active jobs can be hidden or cancelled. The tray menu offers **Show downloads** when a transfer is hidden.
 
 Progress uses the reported percentage for each stream or processing stage. An unknown total uses a moving segment, stationary with reduced motion. Optional provider metadata supplies the title. After verification the queue passes the first actual published path to the completion card for Explorer. Paths stay in memory. Hover pauses the dismissal timer.
 

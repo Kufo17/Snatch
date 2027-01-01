@@ -45,7 +45,7 @@ The [fixture server](../tests/FixtureServer/README.md) generates local test medi
 
 These checks exercised the download providers and conversion pipeline. Browser behavior, desktop rendering, audio output and live release discovery require separate checks.
 
-## Public Image checks for 1.1.0
+## Public image checks
 
 On December 20, 2026, the Windows download pipeline saved the images below without importing cookies or signing in. Dimensions are from the saved JPEGs. Each result covers a particular public sample, and availability can change.
 
@@ -88,6 +88,7 @@ $meter.GetAwaiter().GetResult()
 
 ## Release checks
 
+- In English and Ukrainian, confirm that **Settings → ⋯** contains only **About Snatch** or **Про Snatch**, even during a download. Hide a transfer, restore it with **Show downloads** from the tray menu and confirm the command disappears once all transfers are visible.
 - In a disposable Windows account, install the x64 package, verify the Start menu entry and startup choice, then sign out and back in. Launch twice and check that only one tray icon remains. Exit and uninstall. Confirm that the startup entry is gone and downloaded media remains.
 - Open **Settings → ⋯ → About Snatch → Check for updates**. Compare the installed version with the latest published stable tag. An older build should show release notes and a download button. Confirm that **Run installer** appears only after verification and requires an explicit click. **Update media tools** handles media dependencies separately.
 - Inspect menu, progress, error and settings windows over light and dark backgrounds. Try disabled transparency, reduced motion, high contrast and different monitor scales. Cancel a slow transfer and confirm that no partial output is published.

@@ -122,6 +122,13 @@ public static class UpdateTests
         File.WriteAllText(cache,expired.ToJsonString());
         await NewClient().CheckAsync(false,token);
         Assert(handler.Count == 4, "New check after 24 hours");
+        var previous = JsonNode.Parse(File.ReadAllText(cache))!.AsObject();
+        previous.Remove("Series");
+        previous["Tag"] = "v2.0.1";
+        File.WriteAllText(cache,previous.ToJsonString());
+        using var reset = new HttpClient(new Handler(_ => Text(Metadata("v1.0.0"))));
+        Assert(await new AppUpdater(path,reset,"1.0.0").CheckAsync(false,token) is
+            { Status:UpdateStatus.Current, Version:"1.0.0" }, "Ignore deleted releases after the version reset");
         foreach (var (content,status) in new (string,UpdateStatus)[] {
             (Metadata(draft:true),UpdateStatus.NoRelease),
             (Metadata(preview:true),UpdateStatus.NoRelease),

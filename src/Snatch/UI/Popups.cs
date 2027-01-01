@@ -129,13 +129,20 @@ internal sealed class MediaMenu : ChoiceMenu
 internal sealed class TrayMenu : ChoiceMenu
 {
     private readonly Action<string> _select;
-    private static readonly string[] Actions = ["OpenFolder","Settings","Exit"];
-    protected override void Choose(int index) => _select(Actions[index]);
+    private readonly string[] _actions;
+    protected override void Choose(int index) => _select(_actions[index]);
 
-    public TrayMenu(Action<string> select) : base(T("OpenFolder").Length > 16 ? 286 : 240,42,5,
-        Actions, ["OpenFolder","General","Exit"])
+    public TrayMenu(Action<string> select, bool hasHiddenJobs = false) : this(select, hasHiddenJobs
+        ? ["OpenFolder","Show","Settings","Exit"] : ["OpenFolder","Settings","Exit"]) { }
+
+    private TrayMenu(Action<string> select, string[] actions) : base(T("OpenFolder").Length > 16 ? 286 : 240,42,5,
+        actions, Array.ConvertAll(actions, action => action switch
+        {
+            "Show" => "Downloads", "Settings" => "General", _ => action
+        }))
     {
         _select = select;
+        _actions = actions;
         Plant("Tray", 56, 52, 10, 10);
     }
 }

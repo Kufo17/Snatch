@@ -7,7 +7,7 @@
   <a href="https://github.com/Kufo17/Snatch/releases/latest">Release notes and SHA-256</a>
 </p>
 
-## Snatch 2.0.1 — Birch
+## Snatch 1.0.0 — Birch
 
 Open a video or post, press <kbd>Ctrl</kbd> + <kbd>Alt</kbd> + <kbd>Shift</kbd> + <kbd>D</kbd>, then choose what to save. Snatch runs in the notification area. Once the file is ready, click **Download complete** to find it in Explorer.
 
@@ -27,7 +27,7 @@ Click a row, press a number or use <kbd>↑</kbd> and <kbd>↓</kbd> with <kbd>E
 | **3** | Image | A video’s cover, the first photo in a post, or a direct image. JPEG for opaque images and PNG for transparency |
 | **4** | Carousel | Up to 100 items from a single post, numbered in order and converted individually |
 
-Three jobs can run together. Extra jobs wait in order. A thin strip of moss shows progress for the current stream or processing step. When the total is unknown, a short section moves back and forth. Hover for transfer details. You can cancel a job, hide its notification or retry a failed download. To restore hidden jobs, open **Settings → ⋯ → Show downloads**.
+Three jobs can run together. Extra jobs wait in order. A thin strip of moss shows progress for the current stream or processing step. When the total is unknown, a short section moves back and forth. Hover for transfer details. You can cancel a job, hide its notification or retry a failed download. To restore hidden jobs, right-click the tray icon and choose **Show downloads**.
 
 <p align="center">
   <img src="docs/images/progress.png" width="394" alt="Active download with speed, progress, cancel and hide controls">
@@ -95,7 +95,7 @@ Transient network failures get up to two retries. A carousel keeps the order of 
 
 ## Updates, privacy and removal
 
-At startup, Snatch checks [stable GitHub Releases](https://github.com/Kufo17/Snatch/releases) at most once a day under normal conditions. **Check for updates** refreshes the status manually. Review the notes and choose whether to download. Snatch checks the installer against its SHA-256 digest and waits for you to run it. Portable users can instead download the new ZIP, exit Snatch and replace the program files while keeping `Data`. **Settings → ⋯ → Update media tools** manages the media utilities separately.
+At startup, Snatch checks [stable GitHub Releases](https://github.com/Kufo17/Snatch/releases) at most once a day under normal conditions. Open **Settings → ⋯ → About Snatch** to **Check for updates** or **Update media tools** separately. Review the release notes and choose whether to download. Snatch checks the installer against its SHA-256 digest and waits for you to run it. Portable users can instead download the new ZIP, exit Snatch and replace the program files while keeping `Data`.
 
 If a media tool publisher is unreachable, Snatch keeps that tool’s verified copy and continues checking the others. The status below the tools lists any that need a retry.
 

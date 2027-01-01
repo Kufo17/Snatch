@@ -143,17 +143,9 @@ internal sealed class SettingsWindow : BirchWindow
     private void ShowMore(Button button)
     {
         var menu = new ContextMenu { PlacementTarget=button, Placement=PlacementMode.Bottom };
-        void Item(string name, Action action)
-        {
-            var item = new MenuItem { Header = name };
-            item.Click += (_,_) => action();
-            menu.Items.Add(item);
-        }
-        Item(T("About"),() => Navigate("About"));
-        Item(T("CheckApp"),() => { Navigate("About"); _app.CheckForUpdates(true); });
-        Item(T("Update"),() => { Navigate("About"); _app.StartEngineUpdate(true); });
-        Item("GitHub",OpenGitHub);
-        if (_app.HasJobs) Item(T("Show"),_app.ShowJobs);
+        var about = new MenuItem { Header = T("About") };
+        about.Click += (_,_) => Navigate("About");
+        menu.Items.Add(about);
         menu.IsOpen = true;
     }
 

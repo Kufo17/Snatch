@@ -42,8 +42,10 @@ public sealed class AppUpdater
     private DateTimeOffset retryAt;
 
     // The cache is informational. Neither an installer location nor a trusted digest is loaded from disk.
+    // Caches from before the version reset can advertise releases that no longer exist.
+    private const int ReleaseSeries = 1;
     private sealed record Cache(DateTimeOffset Checked, DateTimeOffset RetryAt, UpdateStatus Status,
-        string Tag, string Notes);
+        string Tag, string Notes, int Series);
     public UpdateResult Current { get; private set; } = new(UpdateStatus.Idle);
 
     public AppUpdater(string dataRoot) : this(dataRoot, Client, CurrentVersion) { }
@@ -84,7 +86,7 @@ public sealed class AppUpdater
         var cache = ReadCache();
         if (cache != null && cache.RetryAt > retryAt) retryAt = cache.RetryAt;
         if (now < retryAt) return new(UpdateStatus.RateLimited);
-        if (!manual && cache != null && cache.Status != UpdateStatus.RateLimited &&
+        if (!manual && cache?.Series == ReleaseSeries && cache.Status != UpdateStatus.RateLimited &&
             now - cache.Checked < TimeSpan.FromHours(24))
         {
             if (Current.Status == UpdateStatus.Ready) return Current;
@@ -110,7 +112,7 @@ public sealed class AppUpdater
             release = null;
             result = new(Failure(ex, UpdateStatus.InvalidRelease));
         }
-        SaveCache(new(now, retryAt, result.Status, release?.Tag ?? "", result.Notes));
+        SaveCache(new(now, retryAt, result.Status, release?.Tag ?? "", result.Notes, ReleaseSeries));
         return result;
     }
 
@@ -149,7 +151,7 @@ public sealed class AppUpdater
             verified = null;
             var status = Failure(ex, UpdateStatus.DownloadFailed);
             if (status == UpdateStatus.RateLimited)
-                SaveCache(new(DateTimeOffset.UtcNow, retryAt, UpdateStatus.Available, candidate.Tag, selected.Notes));
+                SaveCache(new(DateTimeOffset.UtcNow, retryAt, UpdateStatus.Available, candidate.Tag, selected.Notes, ReleaseSeries));
             return selected with { Status = status };
         }
         finally { TryDelete(temp); }
