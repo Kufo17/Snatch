@@ -93,21 +93,24 @@ internal sealed class SettingsWindow : BirchWindow
         };
         var close = IconButton("Close",T("Close"), Dismiss);
         AddRight(header, close);
-        var more = IconButton("More",T("More"), null);
-        more.Click += (_,_) => ShowMore(more);
-        var end = new Grid { Children = { more } };
-        _badge = Label("●",10,"Accent");
-        _badge.HorizontalAlignment = HorizontalAlignment.Right;
-        _badge.VerticalAlignment = VerticalAlignment.Top;
-        _badge.Margin = new(0,10,0,0);
-        _badge.IsHitTestVisible = false;
-        _badge.Visibility = HasNewRelease ? Visibility.Visible : Visibility.Collapsed;
-        end.Children.Add(_badge);
-        AddRight(header, end);
         if (about)
+        {
+            _badge = null;
             header.Children.Add(IconButton("Back",T("Settings"),() => Navigate("General")));
+        }
         else
         {
+            var aboutButton = ButtonFor(T("About"), () => Navigate("About"));
+            aboutButton.Padding = new(12,4,12,4);
+            aboutButton.Height = 31;
+            aboutButton.FontSize = 14.5;
+            _badge = Label("●",10,"Accent");
+            _badge.HorizontalAlignment = HorizontalAlignment.Right;
+            _badge.VerticalAlignment = VerticalAlignment.Top;
+            _badge.Margin = new(0,8,-3,0);
+            _badge.IsHitTestVisible = false;
+            _badge.Visibility = HasNewRelease ? Visibility.Visible : Visibility.Collapsed;
+            AddRight(header, new Grid { Margin = new(0,0,8,0), Children = { aboutButton, _badge } });
             var mark = Glyph("Downloads",26);
             mark.Margin = new(6,1,0,0);
             header.Children.Add(mark);
@@ -138,15 +141,6 @@ internal sealed class SettingsWindow : BirchWindow
     {
         try { Process.Start(new ProcessStartInfo(AppUpdater.RepositoryUrl) { UseShellExecute = true })?.Dispose(); }
         catch (Exception ex) { Storage.Record("Link",ex.HResult); Notify("Network"); }
-    }
-
-    private void ShowMore(Button button)
-    {
-        var menu = new ContextMenu { PlacementTarget=button, Placement=PlacementMode.Bottom };
-        var about = new MenuItem { Header = T("About") };
-        about.Click += (_,_) => Navigate("About");
-        menu.Items.Add(about);
-        menu.IsOpen = true;
     }
 
     public void RefreshStatus(bool reload = false)

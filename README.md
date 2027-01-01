@@ -39,7 +39,7 @@ Three jobs can run together. Extra jobs wait in order. A thin strip of moss show
 Use **Windows 10 or 11 x64**. The app includes the .NET runtime. No browser extension, Python installation or administrator account is required.
 
 1. Choose the **installer** for a Start menu shortcut and optional launch at sign-in. For a **portable** copy, extract the whole ZIP to a writable directory, keep `portable.flag` and open `Snatch.exe`.
-2. Allow about 1 GB of free space for setup, plus room for your media and temporary files. On first launch Snatch downloads and verifies roughly 210 MB of media tools from their publishers. Follow setup in **Settings → ⋯ → About Snatch**.
+2. Allow about 1 GB of free space for setup, plus room for your media and temporary files. On first launch Snatch downloads and verifies roughly 210 MB of media tools from their publishers. Follow setup in **Settings → About Snatch**.
 3. Focus the loaded page and use the shortcut. Saved files go to `%USERPROFILE%\Downloads\Snatch` by default.
 
 The packages are **unsigned**. Download from [the official release](https://github.com/Kufo17/Snatch/releases/latest) and compare the hash with its `SHA256SUMS.txt` before opening a file. Run this in PowerShell in the folder containing your download, substituting the ZIP name for the portable build.
@@ -95,7 +95,7 @@ Transient network failures get up to two retries. A carousel keeps the order of 
 
 ## Updates, privacy and removal
 
-At startup, Snatch checks [stable GitHub Releases](https://github.com/Kufo17/Snatch/releases) at most once a day under normal conditions. Open **Settings → ⋯ → About Snatch** to **Check for updates** or **Update media tools** separately. Review the release notes and choose whether to download. Snatch checks the installer against its SHA-256 digest and waits for you to run it. Portable users can instead download the new ZIP, exit Snatch and replace the program files while keeping `Data`.
+At startup, Snatch checks [stable GitHub Releases](https://github.com/Kufo17/Snatch/releases) at most once a day under normal conditions. Open **Settings → About Snatch** to **Check for updates** or **Update media tools** separately. Review the release notes and choose whether to download. Snatch checks the installer against its SHA-256 digest and waits for you to run it. Portable users can instead download the new ZIP, exit Snatch and replace the program files while keeping `Data`.
 
 If a media tool publisher is unreachable, Snatch keeps that tool’s verified copy and continues checking the others. The status below the tools lists any that need a retry.
 

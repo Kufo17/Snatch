@@ -29,8 +29,8 @@ Local FFmpeg and FFprobe conversion steps restrict input protocols and formats. 
 
 ## Updating safely
 
-**Application.** Startup checks the [official stable release](https://github.com/Kufo17/Snatch/releases/latest) through GitHub's public API with a 24-hour cooldown. Settings → ⋯ → About Snatch → Check for updates requests a fresh check subject to rate limits. Downloading and running the installer require separate actions. Snatch checks the installer size and SHA-256 against GitHub's asset digest or the tagged release's SHA256SUMS.txt. It rechecks the file before launch and waits for active jobs and tool updates to finish before allowing installation.
+**Application.** Startup checks the [official stable release](https://github.com/Kufo17/Snatch/releases/latest) through GitHub's public API with a 24-hour cooldown. Settings → About Snatch → Check for updates requests a fresh check subject to rate limits. Downloading and running the installer require separate actions. Snatch checks the installer size and SHA-256 against GitHub's asset digest or the tagged release's SHA256SUMS.txt. It rechecks the file before launch and waits for active jobs and tool updates to finish before allowing installation.
 
-**Media tools.** First-run setup uses pinned HTTPS package URLs and SHA-256 digests. Settings → ⋯ → About Snatch → Update media tools checks upstream releases separately. Setup and updates contact GitHub, Codeberg and their distribution hosts. See [third-party notices](THIRD_PARTY_NOTICES.md).
+**Media tools.** First-run setup uses pinned HTTPS package URLs and SHA-256 digests. Settings → About Snatch → Update media tools checks upstream releases separately. Setup and updates contact GitHub, Codeberg and their distribution hosts. See [third-party notices](THIRD_PARTY_NOTICES.md).
 
 The Windows build is unsigned. Checksums detect corruption and mismatches. Trust still depends on the publishers, their accounts and distribution services. If you suspect tampering, exit Snatch, preserve your media separately and replace the installation and its tools from trusted sources.

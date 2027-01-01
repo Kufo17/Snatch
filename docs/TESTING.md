@@ -88,8 +88,9 @@ $meter.GetAwaiter().GetResult()
 
 ## Release checks
 
-- In English and Ukrainian, confirm that **Settings → ⋯** contains only **About Snatch** or **Про Snatch**, even during a download. Hide a transfer, restore it with **Show downloads** from the tray menu and confirm the command disappears once all transfers are visible.
+- In English and Ukrainian, click **About Snatch** or **Про Snatch** in the Settings header. Check that the About page opens immediately and the back arrow returns to Settings.
+- Hide a transfer, restore it with **Show downloads** from the tray menu and confirm the command disappears once all transfers are visible.
 - In a disposable Windows account, install the x64 package, verify the Start menu entry and startup choice, then sign out and back in. Launch twice and check that only one tray icon remains. Exit and uninstall. Confirm that the startup entry is gone and downloaded media remains.
-- Open **Settings → ⋯ → About Snatch → Check for updates**. Compare the installed version with the latest published stable tag. An older build should show release notes and a download button. Confirm that **Run installer** appears only after verification and requires an explicit click. **Update media tools** handles media dependencies separately.
+- Open **Settings → About Snatch → Check for updates**. Compare the installed version with the latest published stable tag. An older build should show release notes and a download button. Confirm that **Run installer** appears only after verification and requires an explicit click. **Update media tools** handles media dependencies separately.
 - Inspect menu, progress, error and settings windows over light and dark backgrounds. Try disabled transparency, reduced motion, high contrast and different monitor scales. Cancel a slow transfer and confirm that no partial output is published.
 - Review [browser coverage](BROWSERS.md) before claiming compatibility. A generic fixture cannot establish support for a particular social platform. The repository’s `.github/workflows/windows.yml` defines packaging and installation checks for a disposable runner. Check the run for the exact release commit before reporting hosted CI results.
