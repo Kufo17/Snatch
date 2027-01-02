@@ -1,5 +1,6 @@
 using System;
 using System.Diagnostics;
+using System.Globalization;
 using System.IO;
 using System.Linq;
 using System.Threading;
@@ -90,6 +91,11 @@ internal static class Program
             var loaded = new PreferenceStore(dir.FullName).Load();
             Assert(loaded is { Sound:false, Language:"uk", HotkeyCustomized:true } && loaded.Hotkey == key,
                 "Round trip");
+            Assert(store.Save(loaded with { Language="es" }) &&
+                new PreferenceStore(dir.FullName).Load() == (loaded with { Language="es" }),
+                "Spanish persists without changing other preferences");
+            Assert(store.Save(loaded with { Language="unknown" }) && store.Load().Language == "en",
+                "Unsupported language falls back to English");
             var oldKey = new Shortcut(ModifierKeys.Control | ModifierKeys.Shift,Key.D);
             Assert(store.Save(loaded with {Hotkey=oldKey}) && store.Load().Hotkey == oldKey, "Choosing old chord explicitly works");
             File.WriteAllText(path, "{");
@@ -176,8 +182,34 @@ internal static class Program
     private static void Resources()
     {
         var en = Strings.Read("en");
-        var uk = Strings.Read("uk");
-        Assert(en.Keys.Order().SequenceEqual(uk.Keys.Order()) && uk.Values.All(s => s.Length > 0), "Missing translations");
+        foreach (var language in Strings.Languages)
+        {
+            var translated = Strings.Read(language.Code);
+            Assert(en.Keys.Order().SequenceEqual(translated.Keys.Order()) &&
+                translated.Values.All(s => !string.IsNullOrWhiteSpace(s)), "Missing translations for " + language.Code);
+            foreach (var key in new[] { "Remaining","ToolsUpdated","ToolsUnavailable" })
+                Assert(string.Format(translated[key],"sample").Contains("sample"), language.Code + " " + key);
+        }
+        var previous = CultureInfo.CurrentUICulture;
+        var culture = CultureInfo.CurrentCulture;
+        try
+        {
+            CultureInfo.CurrentUICulture = CultureInfo.GetCultureInfo("es-MX");
+            Assert(new Preferences().Language == "es", "Spanish Windows locale");
+            Strings.Use("es");
+            Assert(Strings.T("About") == "Acerca de Snatch" && Strings.T("Language") == "Idioma" &&
+                CultureInfo.CurrentCulture.TwoLetterISOLanguageName == "es", "Spanish interface");
+            Strings.Use("uk");
+            Assert(Strings.T("Language") == "Мова", "Switch from Spanish to Ukrainian");
+            Strings.Use("unknown");
+            Assert(Strings.T("Language") == "Language", "Fallback to English");
+        }
+        finally
+        {
+            Strings.Use("en");
+            CultureInfo.CurrentUICulture = previous;
+            CultureInfo.CurrentCulture = culture;
+        }
         foreach (var key in Enum.GetNames<JobStage>().Concat(Enum.GetNames<MediaKind>()).Concat(Enum.GetNames<DownloadError>()))
             Assert(en.ContainsKey(key),key);
         foreach (var cue in new[] { "Complete","Select","Error","Chime" })

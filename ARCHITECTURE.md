@@ -44,7 +44,7 @@ The optional pipeline observer aggregates elapsed time by phase in memory withou
 
 Progress uses the reported percentage for each stream or processing stage. An unknown total uses a moving segment, stationary with reduced motion. Optional provider metadata supplies the title. After verification the queue passes the first actual published path to the completion card for Explorer. Paths stay in memory. Hover pauses the dismissal timer.
 
-`BirchWindow` uses a transparent WPF window, a rounded birch surface and a separate decoration layer. Decoded PNGs are frozen and shared. `Motion` checks Windows animation preferences before starting transitions. High contrast uses system colors. English and Ukrainian strings come from embedded JSON resources. All sound effects are embedded PCM files controlled by one preference.
+`BirchWindow` uses a transparent WPF window, a rounded birch surface and a separate decoration layer. Decoded PNGs are frozen and shared. `Motion` checks Windows animation preferences before starting transitions. High contrast uses system colors. English, Ukrainian and Spanish strings come from embedded JSON resources. All sound effects are embedded PCM files controlled by one preference.
 
 ## Preferences and updates
 

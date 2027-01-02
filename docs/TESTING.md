@@ -26,7 +26,7 @@ The runner prints a result for each suite and exits with a nonzero code on failu
 | Placement | Monitor work areas, mixed DPI, negative coordinates and taskbar edges |
 | Birch | Filename presets, collision-safe completion paths, non-overlapping notification stacks and overflow |
 | Accessibility | Windows UI Automation saves switch changes and restores the previous value on failure |
-| Resources | English and Ukrainian translation keys, media and error labels, embedded audio and textures |
+| Resources | English, Ukrainian and Spanish translation keys, media and error labels, embedded audio and textures |
 
 ## Media checks
 
@@ -88,7 +88,7 @@ $meter.GetAwaiter().GetResult()
 
 ## Release checks
 
-- In English and Ukrainian, click **About Snatch** or **Про Snatch** in the Settings header. Check that the About page opens immediately and the back arrow returns to Settings.
+- Switch between English, Ukrainian and Spanish. Restart the app and check that the selected language persists. Click **About Snatch**, **Про Snatch** or **Acerca de Snatch** in the Settings header. Check that the About page opens immediately and the back arrow returns to Settings.
 - Hide a transfer, restore it with **Show downloads** from the tray menu and confirm the command disappears once all transfers are visible.
 - In a disposable Windows account, install the x64 package, verify the Start menu entry and startup choice, then sign out and back in. Launch twice and check that only one tray icon remains. Exit and uninstall. Confirm that the startup entry is gone and downloaded media remains.
 - Open **Settings → About Snatch → Check for updates**. Compare the installed version with the latest published stable tag. An older build should show release notes and a download button. Confirm that **Run installer** appears only after verification and requires an explicit click. **Update media tools** handles media dependencies separately.

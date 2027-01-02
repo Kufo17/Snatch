@@ -33,15 +33,20 @@ VIAddVersionKey /LANG=1033 "LegalCopyright" "Copyright © 2026 Snatch contributo
 !insertmacro MUI_UNPAGE_INSTFILES
 !insertmacro MUI_LANGUAGE "English"
 !insertmacro MUI_LANGUAGE "Ukrainian"
+!insertmacro MUI_LANGUAGE "Spanish"
 
 LangString Startup ${LANG_ENGLISH} "Start Snatch when I sign in to Windows"
 LangString Startup ${LANG_UKRAINIAN} "Запускати Snatch під час входу у Windows"
+LangString Startup ${LANG_SPANISH} "Iniciar Snatch al iniciar sesión en Windows"
 LangString FinishText ${LANG_ENGLISH} "Snatch is installed for your account. The first launch requires internet access to download and verify the media tools (about 210 MB)."
 LangString FinishText ${LANG_UKRAINIAN} "Snatch встановлено для вашого облікового запису. Під час першого запуску потрібен інтернет для завантаження й перевірки медіаінструментів (близько 210 МБ)."
+LangString FinishText ${LANG_SPANISH} "Snatch se ha instalado para tu cuenta. La primera vez que lo abras, necesitarás conexión a internet para descargar y verificar las herramientas multimedia (unos 210 MB)."
 LangString WindowsRequired ${LANG_ENGLISH} "Snatch requires Windows 10 or later on x64."
 LangString WindowsRequired ${LANG_UKRAINIAN} "Для Snatch потрібна Windows 10 або новіша версія на x64."
+LangString WindowsRequired ${LANG_SPANISH} "Snatch requiere Windows 10 o posterior para x64."
 LangString ExitFirst ${LANG_ENGLISH} "Exit Snatch from the notification area, then retry."
 LangString ExitFirst ${LANG_UKRAINIAN} "Вийдіть зі Snatch в області сповіщень і повторіть спробу."
+LangString ExitFirst ${LANG_SPANISH} "Cierra Snatch desde el área de notificación y vuelve a intentarlo."
 
 !macro RequireClosed
     checkRunning:

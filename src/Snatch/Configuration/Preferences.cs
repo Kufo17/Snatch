@@ -5,6 +5,7 @@ using System.Security;
 using System.Text.Json;
 using Microsoft.Win32;
 using Snatch.Downloads;
+using Snatch.Localization;
 using Snatch.SystemIntegration;
 
 namespace Snatch.Configuration;
@@ -13,7 +14,7 @@ public sealed record Preferences
 {
     public const int Schema = 3;
     public int Version { get; init; } = Schema;
-    public string Language { get; init; } = CultureInfo.CurrentUICulture.TwoLetterISOLanguageName == "uk" ? "uk" : "en";
+    public string Language { get; init; } = Strings.NormalizeLanguage(CultureInfo.CurrentUICulture.TwoLetterISOLanguageName);
     public bool Sound { get; init; } = true;
     public Shortcut Hotkey { get; init; } = Shortcut.Default;
     public bool HotkeyCustomized { get; init; }
@@ -75,7 +76,7 @@ internal sealed class PreferenceStore(string root)
                 : p.HotkeyCustomized || p.Hotkey != Shortcut.Default);
             var clean = p with
             {
-                Version = Preferences.Schema, Language = p.Language == "uk" ? "uk" : "en",
+                Version = Preferences.Schema, Language = Strings.NormalizeLanguage(p.Language),
                 Hotkey = customized ? p.Hotkey : Shortcut.Default, HotkeyCustomized = customized,
                 Downloads = d with
                 {

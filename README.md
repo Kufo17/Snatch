@@ -55,7 +55,7 @@ Left-click the tray icon to open Settings. Right-click it for **Open downloads**
 - Click the keycaps to record a shortcut with Ctrl or Alt plus a letter, digit or F1–F11. Esc cancels recording. If the shortcut is in use, the existing one stays active.
 - Browse to a local folder or mapped drive. Pick **Original title**, **Author – Title**, **Date – Title** or **Custom**. The editor previews the filename and saves valid changes automatically. Incomplete edits leave the last valid template in use.
 - Templates support `{title}`, `{author}`, `{source}`, `{date}`, `{id}` and `{index}`. Existing files keep their names. Snatch adds a number for duplicates.
-- Choose English or Ukrainian, set startup at sign-in, or turn off all three sound effects. Motion follows Windows animation preferences.
+- In **Settings → Language**, choose **English**, **Українська** or **Español**. You can also set startup at sign-in or turn off all three sound effects. Motion follows Windows animation preferences.
 
 <details>
 <summary>Tray, custom filenames, errors and About</summary>

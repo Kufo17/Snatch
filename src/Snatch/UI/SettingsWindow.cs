@@ -82,7 +82,7 @@ internal sealed class SettingsWindow : BirchWindow
         _templateBox = null;
         BeginAnimation(HeightProperty,null);
         Height = NormalHeight;
-        Width = (P.Language == "uk" ? 584 : 540) + MarginSize*2;
+        Width = (P.Language == "en" ? 540 : 584) + MarginSize*2;
         if (IsVisible) Desktop.Fit(this,Width,Height);
         var root = new DockPanel { Margin = new(19,0,19,0) };
         Shell.Child = root;
@@ -284,10 +284,11 @@ internal sealed class SettingsWindow : BirchWindow
             return applied;
         }),47);
         Row("Sound",Switch(P.Sound, on => Save(P with { Sound=on })),47);
-        Row("Language", Choice(["English","Українська"], P.Language == "uk" ? 1 : 0,277,i =>
+        Row("Language", Choice(Languages.Select(l => l.Name).ToArray(), LanguageIndex(P.Language),277,i =>
         {
+            if (i < 0) return;
             _template.Flush();
-            if (Save(P with { Language = i == 1 ? "uk" : "en" })) Navigate("General");
+            if (Save(P with { Language = Languages[i].Code })) Navigate("General");
             else Navigate("General","SaveFailed");
         }));
     }
